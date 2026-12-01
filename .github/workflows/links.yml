@@ -17,7 +17,9 @@ jobs:
           # under Excalidraw/; lychee reads it as a file beside the note.
           # release-please writes a compare link to the tag its PR is about to
           # create, so on every release PR that link is a 404 until the merge.
-          args: --no-progress --exclude '^https://example\.com' --exclude '\.excalidraw$' --exclude '^https://github\.com/Vifert/second-brain-template/compare/' './**/*.md'
+          # GitHub answers 503 to these runners for notebooklm-py's install
+          # guide on most runs since 30 Nov 2026, while it loads fine elsewhere.
+          args: --no-progress --exclude '^https://example\.com' --exclude '\.excalidraw$' --exclude '^https://github\.com/Vifert/second-brain-template/compare/' --exclude '^https://github\.com/teng-lin/notebooklm-py/blob/main/docs/installation\.md$' './**/*.md'
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
