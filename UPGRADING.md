@@ -4,8 +4,8 @@ A MAJOR release changes something an existing vault's build depends on —
 frontmatter keys, folder rules, the index format, a cap that shrinks — so a
 vault set up from an earlier major fails its build until it is migrated. Each
 major gets a section here: what changed, why, and the exact steps, including a
-command where one exists. Minor and patch releases never need a migration; a
-minor one may offer an optional step, listed here too.
+command where one exists. Minor and patch releases never need a migration;
+either may offer an optional step, listed here too.
 
 Your vault records the version it was set up from in `HANDOFF.md` under
 **Setup**.
@@ -61,3 +61,15 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    goes for good. If you would rather not, add
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
+
+### 1.2.1 — contact details may be stored (optional)
+
+`/vault-compile` no longer forbids transcribing third parties' contact
+details, so a verbatim copy keeps emails and phone numbers as printed. A vault
+set up from an earlier 1.x keeps working as it is. To take the change, ask your
+agent to:
+
+1. Delete the sentence "Do not transcribe third parties' contact details
+   (emails, phone numbers)." from `.claude/skills/vault-compile/SKILL.md`.
+2. Run `node tools/agents-sync.js`, which rewrites the copy in
+   `.agents/skills/` for other coding agents.

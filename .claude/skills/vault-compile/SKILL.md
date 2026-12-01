@@ -70,8 +70,7 @@ routed to the wrong topic. Optional, and it shapes only the plan.
    places in the source disagree, give each a neutral `[added: … gives …]`
    note and list it in the discrepancy record — a `[sic]` on one side quietly
    picks it, as one did in Vifert's vault on the very figure he later confirmed.
-   Once I settle one, the wrong side gets `[sic — X per {{OWNER_NAME}}, date]`. Do
-   not transcribe third parties' contact details (emails, phone numbers).
+   Once I settle one, the wrong side gets `[sic — X per {{OWNER_NAME}}, date]`.
    **Verbatim means verbatim**: only whitespace and line-break hyphenation may
    change. Casing, punctuation, URLs and the source's own typos stay as
    printed; any added emphasis or note is labelled as added.
