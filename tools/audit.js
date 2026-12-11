@@ -156,7 +156,7 @@ for (const n of parsedNodes) {
 const logOnly = [...idLog.values()].filter(x => !idHome.has(x.id.toLowerCase()) && !grepI(idxBlob, x.id)).map(x => `${x.id} (${[...x.where][0]})`);
 const shared = [...idHome.values()].filter(x => x.where.size > R.MAX_IDENTIFIER_NODES && !grepI(idxBlob, x.id)).map(x => `${x.id} (${x.where.size} nodes)`);
 console.log(`   code identifiers: ${idHome.size} named in nodes · ${logOnly.length} only in a log · ${shared.length} shared but unrouted`);
-if (logOnly.length) problems.push(`${logOnly.length} identifier(s) named only in a log — capture each in the node that explains it (D54): ${logOnly.join(', ')}`);
+if (logOnly.length) problems.push(`${logOnly.length} identifier(s) named only in a log — capture each in the node that explains it (D54, D98): ${logOnly.join(', ')}`);
 if (shared.length) problems.push(`${shared.length} identifier(s) named in more than ${R.MAX_IDENTIFIER_NODES} nodes route nowhere — alias each on the node that explains it (D54): ${shared.join(', ')}`);
 
 // ------------------------------------------------- 4. orphans and dead ends
@@ -269,9 +269,15 @@ for (const abs of scan) {
   const parsed = V.parseFm(text);
   if (parsed && parsed.fm.verbatim === 'true') continue; // an author's own words, not ours
   const ownSlug = abs.replace(/\\/g, '/').includes('/people/') ? path.basename(abs, '.md') : null;
+  let paragraph = '';
   text.split('\n').forEach((line, i) => {
-    // Judged across everyone the line names, not one person at a time (D53).
-    for (const slug of V.pronounSuspects(line, persons, ownSlug)) {
+    // Judged across everyone the line names, not one person at a time (D53),
+    // with the paragraph so far, since sentences wrap (D100).
+    if (!line.trim()) { paragraph = ''; return; }
+    if (/^\s*(?:[-*+]\s|\d+\.\s|#|\|)/.test(line)) paragraph = ''; // each bullet, heading or row stands alone
+    const hits = V.pronounSuspects(line, persons, ownSlug, V.ownerOf(), paragraph);
+    paragraph += `\n${line}`;
+    for (const slug of hits) {
       const p = persons.find(x => x.slug === slug);
       suspects.push(`${relOf(abs)}:${i + 1} (${slug}, pronouns ${p.pronouns || 'not stated'})`);
     }
@@ -279,7 +285,7 @@ for (const abs of scan) {
 }
 const withPronouns = persons.filter(p => p.pronouns).length;
 console.log(`   people with stated pronouns: ${withPronouns}/${persons.length} · lines to review: ${suspects.length}`);
-if (suspects.length) watch.push(`${suspects.length} line(s) use a gendered pronoun that nobody the line names holds — check it is not assumed (D25, D36, D53): ${[...new Set(suspects)].slice(0, 15).join(', ')}`);
+if (suspects.length) watch.push(`${suspects.length} line(s) use a gendered pronoun that nobody the line names holds — check it is not assumed (D25, D36, D53, D100): ${[...new Set(suspects)].slice(0, 15).join(', ')}`);
 
 // ---------------------------------------------------------- 10. media
 H('10. MEDIA');

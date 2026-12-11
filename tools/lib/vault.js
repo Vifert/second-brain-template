@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { norm } = require('./text');
+const { norm, grepI } = require('./text');
 const R = require('./rules');
 const X = require('./excalidraw');
 
@@ -260,6 +260,53 @@ function logHeading(iso) { return `${iso} (${dateForms(iso)[3]})`; }
  */
 function strayLogHeadings(heads) { return heads.filter(h => h.lvl === 3 && !/^\d{4}-\d{2}-\d{2}/.test(h.title)); }
 
+/**
+ * The spellings an owner types for a dated heading's day (D99). A log heading
+ * carries only `2026-09-24 (24-Sep-26)`, so in Vifert's vault, where this was
+ * built, a `_sections.tsv` grep for "24 September", "24 Sep" or "Sep 24"
+ * missed the day's entry and landed on whichever node mentioned the date in
+ * prose. These words lead the section's gist. Empty for a heading that does not
+ * open with a real date.
+ */
+function headingDateWords(title) {
+  const m = String(title).match(/^(\d{4}-\d{2}-\d{2})\b/);
+  if (!m || !isRealDate(m[1])) return '';
+  const [y, mo, d] = m[1].split('-').map(Number);
+  const M = MONTHS[mo - 1];
+  return `${d} ${M} ${y} · ${d} ${M.slice(0, 3)} · ${M.slice(0, 3)} ${d} · ${M} ${d}`;
+}
+
+/**
+ * Code identifiers only a log names (D54, D98). Every job, table, class,
+ * script and path belongs in the node that explains it, but only the audit
+ * looked, and the audit runs when the owner asks (D78): in Vifert's vault six
+ * such names piled up in a session log across four sessions. The builder now
+ * warns too. `logIds` maps each identifier's lowercase form to { id, where };
+ * `homeIds` holds the lowercase identifiers named in any non-log node;
+ * `indexText` is the index, so an identifier already routed by an alias passes.
+ */
+function logOnlyIdentifiers(logIds, homeIds, indexText) {
+  return [...logIds.values()].filter(x => !homeIds.has(x.id.toLowerCase()) && !grepI(indexText, x.id));
+}
+
+/**
+ * Tags as Obsidian reads them (D103): a "#" after whitespace or at a line start,
+ * then word characters, "/" or "-", at least one of them not a digit. Code spans
+ * and fenced blocks are skipped; "\#" is an escaped hash, not a tag. In Vifert's
+ * vault "PRs #12-#14" in a compiled source put the tag "12-" in the tag pane.
+ */
+const OBSIDIAN_TAG = /(?:^|\s)#([\w/-]*[A-Za-z_/-][\w/-]*)/g;
+function obsidianTags(lines) {
+  const out = [];
+  let fence = false;
+  for (const l of lines) {
+    if (/^\s*```/.test(l)) { fence = !fence; continue; }
+    if (fence) continue;
+    for (const m of blankInlineCode(l).matchAll(OBSIDIAN_TAG)) out.push(m[1]);
+  }
+  return out;
+}
+
 /** A whole number from 0 to 999 in words, as prose writes it: 88 → "eighty-eight" (D89). */
 function numberWords(n) {
   const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -451,11 +498,15 @@ function pronounPersons(people, extra = []) {
 }
 
 const PRONOUN_SET = /\b(?:she\/her|he\/him|they\/them)\b/gi;
-function pronounSuspects(line, persons, ownSlug, owner = ownerOf()) {
+// A sentence wraps across lines: "Robin … he helped his / friend Maya …
+// afterwards he set up" names the owner one line up. The owner named earlier in
+// the same paragraph explains the owner's own pronouns on a wrapped line (D100);
+// `paragraph` is the paragraph's text before this line.
+function pronounSuspects(line, persons, ownSlug, owner = ownerOf(), paragraph = '') {
   const text = String(line).replace(PRONOUN_SET, ' ');
   const named = persons.filter(p => p.slug === ownSlug || p.names.some(re => re.test(text)) || text.includes(`[[${p.slug}`));
   if (!named.length) return [];
-  const byOwner = owner.re.test(text) ? owner.pronouns : '';
+  const byOwner = owner.re.test(`${paragraph}\n${text}`) ? owner.pronouns : '';
   const fem = FEM.test(text) && byOwner !== 'she/her' && !named.some(p => p.pronouns === 'she/her');
   const masc = MASC.test(text) && byOwner !== 'he/him' && !named.some(p => p.pronouns === 'he/him');
   return named.filter(p => (fem && p.pronouns !== 'she/her') || (masc && p.pronouns !== 'he/him')).map(p => p.slug);
@@ -722,7 +773,7 @@ function tailoringUnrecorded(text) {
 
 module.exports = {
   tailoringUnrecorded, TAILORING_LINE, TEMPLATE_HANDOFF,
-  iconlessFolders, overBudget, strayLogHeadings, numberWords, creditCount, templateDefects, shimProblems, templateOnlyLeft, TEMPLATE_ONLY, sicTakesSide, codeIdentifiers, openingPronoun, tagProblems, nearDuplicateTags, inlineTags, secretSettings, rewrittenLines, strayNote, settingDrift, referenceBlocks,
+  iconlessFolders, overBudget, strayLogHeadings, headingDateWords, logOnlyIdentifiers, obsidianTags, numberWords, creditCount, templateDefects, shimProblems, templateOnlyLeft, TEMPLATE_ONLY, sicTakesSide, codeIdentifiers, openingPronoun, tagProblems, nearDuplicateTags, inlineTags, secretSettings, rewrittenLines, strayNote, settingDrift, referenceBlocks,
   walk, parseFm, blankFences, blankInlineCode, extractLinks, drawingEmbeds, mediaOwner, untranscribed, controlCharLines, lineCount,
   splitRow, isRealDate, parseStatusLog, dateForms, shortDate, logHeading, mentionsDate, volatileHits, takeaways,
   mentionNames, nameRegex, flattenLinks, findMentions, ownerOf, pronounHit, pronounSuspects, pronounPersons, MONTHS, norm,

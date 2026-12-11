@@ -45,22 +45,39 @@ function sidedSic(nodes) {
 
 // A person named in a node's body is linked from it. The owner is the subject
 // of the whole vault, so naming them needs no link.
+// D105: a wikilink's text is already a link, so it is blanked before matching,
+// and names are matched longest first, each match blanked. In Vifert's vault,
+// where this was built, one person's alias "Pramod" matched inside "Pramod
+// Dasharatha Rao", another person, even inside a link to him, and failed 22
+// correct lines; a short name is never again read inside a longer one.
 function unlinkedPeople(nodes, ownerSlug) {
-  const people = nodes.filter(n => n.rel.includes('/people/') && slugOf(n) !== ownerSlug).map(n => ({
-    slug: slugOf(n),
-    res: V.mentionNames(n.fm.title, Array.isArray(n.fm.aliases) ? n.fm.aliases : n.fm.aliases ? [n.fm.aliases] : [])
-      .filter(x => x.length >= 4).map(x => V.nameRegex(x)),
-  }));
+  const names = [];
+  for (const n of nodes.filter(m => m.rel.includes('/people/') && slugOf(m) !== ownerSlug)) {
+    const aliases = Array.isArray(n.fm.aliases) ? n.fm.aliases : n.fm.aliases ? [n.fm.aliases] : [];
+    for (const x of V.mentionNames(n.fm.title, aliases)) {
+      if (x.length >= 4) names.push({ slug: slugOf(n), len: x.length, re: V.nameRegex(x, 'gu') });
+    }
+  }
+  names.sort((a, b) => b.len - a.len);
   const hits = [];
   for (const n of nodes) {
     if (exempt(n) || n.rel === R.NOW_PATH) continue;
-    const text = n.code.map(l => V.blankInlineCode(l));
     const start = n.lines.indexOf('---', 1) + 1;
     const linked = new Set(V.extractLinks(n.lines.join('\n')).links.map(l => l.target.split('/').pop()));
-    for (const p of people) {
-      if (p.slug === slugOf(n) || linked.has(p.slug)) continue;
-      const i = text.findIndex((l, k) => k >= start && p.res.some(re => re.test(l)));
-      if (i >= 0) hits.push({ rel: n.rel, line: i + 1, slug: p.slug });
+    const found = new Map();
+    n.code.forEach((raw, k) => {
+      if (k < start) return;
+      let l = V.blankInlineCode(raw).replace(/\[\[[^\]]*\]\]/g, m => ' '.repeat(m.length));
+      for (const nm of names) {
+        l = l.replace(nm.re, m => {
+          if (!found.has(nm.slug)) found.set(nm.slug, k + 1);
+          return ' '.repeat(m.length);
+        });
+      }
+    });
+    for (const [slug, line] of found) {
+      if (slug === slugOf(n) || linked.has(slug)) continue;
+      hits.push({ rel: n.rel, line, slug });
     }
   }
   return hits;
@@ -82,14 +99,20 @@ function unstatedPronouns(nodes, persons, headOf) {
     const old = new Map();
     for (const l of head ? head.replace(/\r\n/g, '\n').split('\n') : []) old.set(l, (old.get(l) || 0) + 1);
     const ownSlug = n.rel.includes('/people/') ? slugOf(n) : null;
+    let paragraph = '';
     n.lines.forEach((line, i) => {
-      if (!line.trim()) return;
+      if (!line.trim()) { paragraph = ''; return; }
+      // each bullet, heading or row stands alone; a wrapped sentence does not (D100)
+      if (/^\s*(?:[-*+]\s|\d+\.\s|#|\|)/.test(line)) paragraph = '';
       const seen = old.get(line) || 0;
-      if (seen) { old.set(line, seen - 1); return; }
-      for (const slug of V.pronounSuspects(line, persons, ownSlug)) {
-        const p = persons.find(x => x.slug === slug);
-        if (p && !p.pronouns) hits.push({ rel: n.rel, line: i + 1, slug });
+      if (seen) old.set(line, seen - 1);
+      else {
+        for (const slug of V.pronounSuspects(line, persons, ownSlug, V.ownerOf(), paragraph)) {
+          const p = persons.find(x => x.slug === slug);
+          if (p && !p.pronouns) hits.push({ rel: n.rel, line: i + 1, slug });
+        }
       }
+      paragraph += `\n${line}`;
     });
   }
   return hits;

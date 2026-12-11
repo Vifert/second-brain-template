@@ -126,9 +126,9 @@ covers: pronouns only when stated, never inventing biography, aliases in the
 first person, a snapshot carries its date. The compile-only machine notes moved
 into `/vault-compile`.
 
-**Hooks** in `.claude/settings.json` enforce three traps — bash that would
-execute backticks (D13), CRLF line endings (D76) and control bytes from a typed
-`\u` escape (D03) — and a Stop hook rebuilds a stale index at the end of every
+**Hooks** in `.claude/settings.json` enforce four traps — bash that would
+execute backticks (D13), CRLF line endings (D76), control bytes from a typed
+`\u` escape (D03), and a check piped into `tail` and chained with `&&` (D101) — and a Stop hook rebuilds a stale index at the end of every
 turn.
 
 **Budgets warn; they never fail.** The build warns when `AGENTS.md` passes about

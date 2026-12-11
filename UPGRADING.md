@@ -62,6 +62,29 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
 
+### 1.3.1 — eight fixes from the reference vault (recommended)
+
+1.3.1 brings eight fixes from Vifert's vault (D98–D105): the builder warns
+about a code name only a log mentions, leads every dated section's gist with
+the day as you type it, reads a wrapped sentence as one for pronouns, fails a
+stray Obsidian tag anywhere it shows, and stops a short name being read inside
+a longer one; a hook refuses a check piped into `tail` and chained with `&&`;
+and the colour tool can keep folders clear of your theme's uncoloured nodes. A
+vault set up from an earlier 1.x keeps working as it is. To take them, ask your
+agent to do these steps, or do them yourself:
+
+1. Save a copy of your `tools/`, take the new one, then carry your own
+   settings across as in 1.1 step 1, plus your
+   `tools/people-without-nodes.json`.
+2. Take the new `.claude/rules/wiki-writing.md`, `.claude/rules/tooling.md`
+   and `.claude/skills/vault-compile/SKILL.md`, keeping any lines you added,
+   then run `node tools/agents-sync.js`.
+3. If your graph colours are on, optionally set `fixedNodes` in the `GRAPH`
+   settings of `tools/lib/rules.js` to your theme's colour for uncoloured
+   nodes, then run `node tools/graph-colours.js`.
+4. `node tools/selftest.js` and `node tools/build-index.js`, both clean. A
+   stray tag the build now reports is fixed by escaping its hash as `\#`.
+
 ### 1.3 — unstated pronouns fail the build (recommended)
 
 1.3 makes the builder fail a line written since the last commit that gives a

@@ -1010,6 +1010,48 @@ eq('D03: a clean file passes', H.mdProblems('# ok\n\ntext\n').length, 0);
   eq('D87: a note newer than the index makes it stale', H.staleIndex(hx), true);
 }
 
+// Ported from Vifert's vault on 11 December 2026 (D98–D105).
+{
+  const logIds = new Map([['run_loop', { id: 'run_loop', where: new Set(['log.md']) }], ['cfg.json', { id: 'cfg.json', where: new Set(['log.md']) }], ['routed_id', { id: 'routed_id', where: new Set(['log.md']) }]]);
+  eq('D98: only an identifier no node names and no index row routes is log-only',
+    V.logOnlyIdentifiers(logIds, new Set(['cfg.json']), 'wiki/x.md\tX\ttooling\thub\t\tRouted_ID').map(x => x.id).join(), 'run_loop');
+  const w = V.headingDateWords('2026-09-24 (24-Sep-26)');
+  ok('D99: a dated heading carries the day as the owner types it', ['24 September 2026', '24 Sep', 'Sep 24', 'September 24'].every(f => w.includes(f)));
+  eq('D99: a heading that is not a real date gets nothing', V.headingDateWords('Status Log') + V.headingDateWords('2026-02-30 (30-Feb-26)'), '');
+  const maya = [{ slug: 'maya-n', pronouns: 'she/her', names: [/\bMaya\b/] }];
+  const robin = { re: /\bRobin\b/, pronouns: 'he/him' };
+  eq('D100: the owner named earlier in the paragraph explains "he" on a wrapped line',
+    V.pronounSuspects('friend [[maya-n|Maya]] set up a vault; afterwards he set up', maya, null, robin, 'The design is Robin\'s alone. Before building this vault he helped his').length, 0);
+  eq('D100: without the owner in the paragraph the same line is still reviewed',
+    V.pronounSuspects('friend [[maya-n|Maya]] set up a vault; afterwards he set up', maya, null, robin, '').join(), 'maya-n');
+  ok('D101: a check piped onward and chained with && is refused', H.maskedCheck('node tools/scan-private.js | tail -1 && git push'));
+  ok('D101: the same with the full path and a redirect is refused', H.maskedCheck('cd /v && node /v/tools/selftest.js 2>&1 | tail -2 && git commit -m x'));
+  eq('D101: a piped check that ends the command, a check sent to a file, an || fallback and pipefail all pass',
+    ['node tools/selftest.js 2>&1 | tail -1', 'node tools/build-index.js > /tmp/b.txt 2>&1; echo "build $?"', 'node tools/audit.js || echo failed && x', 'set -o pipefail; node tools/scan-private.js | tail -1 && git push'].filter(H.maskedCheck).length, 0);
+  const U = [165, 153, 194];
+  const cfg = { ...R.GRAPH, background: [23, 19, 32], fixedNodes: [{ name: 'uncoloured nodes', colour: U }] };
+  ok('D102: the template ships no fixed colour until the owner sets one', G.fixedColours(R.GRAPH).size === 0);
+  const near = new Map([['wiki/a', [150, 135, 180]]]); // ΔE 5.7 from U
+  ok('D102: a folder colour close to the uncoloured nodes is reported', G.problems(['wiki/a'], G.groups(near), cfg).some(p => /uncoloured nodes/.test(p)));
+  const gu = G.assign(['wiki/a', 'wiki/b'], near, new Map(), cfg, G.fixedColours(cfg));
+  ok('D102: a folder too close to the uncoloured nodes is recoloured, and that colour is never returned', !gu.colours.has('uncoloured nodes') && [...gu.colours.values()].every(c => G.deltaE(c, U) >= cfg.fallbackDeltaE));
+  const members = ['wiki/a', 'wiki/b', 'wiki/c', 'wiki/d', 'wiki/e', 'wiki/f'];
+  const s1 = G.spread(members, new Map(), G.fixedColours(cfg), cfg, 2), s2 = G.spread(members, new Map(), G.fixedColours(cfg), cfg, 2);
+  ok('D102: choosing every colour together is deterministic', JSON.stringify([...s1.colours]) === JSON.stringify([...s2.colours]));
+  ok('D102: choosing every colour together clears the floor where there is room', s1.min >= cfg.minDeltaE, s1.min.toFixed(1));
+  eq('D103: a "#" word with a non-digit is an Obsidian tag, even starting with a digit', V.obsidianTags(['merged PRs #12-#14 and #27/#28']).join(), '12-,27/');
+  eq('D103: plain PR numbers, code, escaped hashes and URL anchors are not tags',
+    V.obsidianTags(['PR #19 and #21', 'run `git log #main`', 'escaped \\#12-#14', 'see file.yaml#L123 here', '```', '#inside-fence', '```']).length, 0);
+  const src = fs.readFileSync(path.join(__dirname, 'build-index.js'), 'utf8');
+  ok('D104: the stray-tag check runs after every generated file is written', src.indexOf('STRAY TAG') > src.lastIndexOf('writeGenerated('), 'move the D103 block below the last writeGenerated call');
+  const pnode = (slug, title) => wnode(`wiki/people/${slug}.md`, { kind: 'person', title, aliases: [title.split(' ')[0]] }, `---\ntitle: ${title}\n---\n\n## Key Takeaways\n- A colleague.\n`);
+  const priyaShah = pnode('priya-shah', 'Priya Shah'), priyaRao = pnode('priya-rao', 'Priya Rao');
+  const hub = body => wnode('wiki/projects/review.md', { kind: 'hub' }, `---\ntitle: Review\n---\n\n## Key Takeaways\n- ${body}\n`);
+  eq('D105: a longer name is not also read as a shorter alias inside it', W.unlinkedPeople([priyaShah, priyaRao, hub('[[priya-rao|Priya Rao]] met Priya Rao again.')], R.OWNER.slug).length, 0);
+  eq('D105: a link label is not read as a mention', W.unlinkedPeople([priyaShah, priyaRao, hub('[[priya-rao|Priya Rao]] led the review.')], R.OWNER.slug).length, 0);
+  eq('D105: the shorter alias alone still needs its link', W.unlinkedPeople([priyaShah, priyaRao, hub('[[priya-rao|Priya Rao]] met Priya.')], R.OWNER.slug).map(h => h.slug).join(), 'priya-shah');
+}
+
 console.log(`selftest: ${pass} passed, ${fails.length} failed`);
 if (fails.length) {
   for (const f of fails) console.log('  FAIL  ' + f);

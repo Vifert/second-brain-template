@@ -45,10 +45,22 @@ function executedBackticks(cmd) {
   return n;
 }
 
+/**
+ * A check whose failure a pipe throws away (D101). A pipeline's status is its
+ * last command's, so `node tools/scan-private.js | tail -1 && git push` pushes
+ * whatever the scan found: on 25 September 2026 a flagged commit to this
+ * template went out that way. Only a checking tool piped onward and then
+ * chained with `&&` counts; `set -o pipefail` makes the chain honest again.
+ */
+// ">&" (as in 2>&1) is a redirect, not a separator, on either side of the pipe.
+const CHECK_TOOL = /\bnode\s+\S*tools\/(?:selftest|build-index|audit|scan-private|agents-sync|bench)\.js\b(?:>&|[^|&;\n])*\|(?!\|)(?:>&|[^&;\n])*&&/;
+function maskedCheck(cmd) { return !/\bpipefail\b/.test(cmd) && CHECK_TOOL.test(cmd); }
+
 function bashProblems(cmd) {
   const out = [];
   if (/\bwrite_text\s*\(/.test(cmd)) out.push("Python's write_text rewrites every line ending to CRLF on Windows (D76) — use the Edit or Write tool, or write bytes with an explicit newline");
   if (executedBackticks(cmd)) out.push("bash would execute the backticks in this command and splice their output in (D13) — put markdown in a file with the Write tool, or use single quotes or a quoted heredoc (<<'EOF')");
+  if (maskedCheck(cmd)) out.push("a pipe returns its last command's status, so the && after this check goes on even when the check failed (D101) — send the check's output to a file and test its exit code, or add set -o pipefail");
   return out;
 }
 
@@ -90,4 +102,4 @@ function editedFiles(input) {
   return [...new Set(out)];
 }
 
-module.exports = { executedBackticks, bashProblems, mdProblems, staleIndex, editedFiles };
+module.exports = { executedBackticks, bashProblems, maskedCheck, mdProblems, staleIndex, editedFiles };

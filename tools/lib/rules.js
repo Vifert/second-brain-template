@@ -280,6 +280,11 @@ const GRAPH = {
   perChild: ['wiki'],
   wholeTree: ['Excalidraw'],
   exempt: ['raw', 'output', 'bench'],
+  // Colours no rule may change, counted in every floor (D102): the colour the
+  // owner's theme gives every node no colour group reaches (HANDOFF.md, the
+  // index pages, output/), so no folder looks unfiled beside them.
+  // { name: 'uncoloured nodes', colour: [r, g, b] }; empty until the owner sets it.
+  fixedNodes: [],
   // Graph nodes no colour group reaches, such as tag and attachment nodes:
   // { name, setting: '<theme>@@<setting-id>@@dark', colour: [r, g, b] }. Their
   // colours count in every floor above; the tool sets them through Style

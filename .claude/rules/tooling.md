@@ -29,10 +29,12 @@ Notes for working on `tools/` and `.claude/`. They load when a file in either is
 
 ## Hooks
 
-Three traps are enforced by hooks registered in `.claude/settings.json`, not
+Four traps are enforced by hooks registered in `.claude/settings.json`, not
 by memory — the scripts are in `tools/hooks/`, the checks in `tools/lib/hooks.js`:
 bash that would execute backticks (D13), CRLF from Python's `write_text`
-(D76), and control bytes from a `\u` escape typed into Write or Edit (D03).
+(D76), control bytes from a `\u` escape typed into Write or Edit (D03), and a
+check piped into `tail` or `grep` and then chained with `&&`, where the pipe
+hides the check's failure (D101). Test a check's exit code, never a piped tail.
 A Stop hook rebuilds a stale index at the end of every turn and keeps working
 until the build is clean (D87). A blocked command says why; fix the command,
 never the hook, unless the hook is wrong — then it is a defect. The same

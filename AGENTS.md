@@ -3,7 +3,7 @@
 > **Second-brain architecture and workflow designed and built by Vifert.**
 > The capped answer surface over an uncapped body, the five-file index layer
 > and the query ladder, the kind tiers, the compile and verification protocol,
-> the defect discipline with its ninety-seven mechanically guarded defects,
+> the defect discipline with its one hundred and five mechanically guarded defects,
 > the tooling that enforces it, the drawing and NotebookLM workflows, and every
 > rule in this manual are his work, shared so this vault could start where his
 > left off.
@@ -48,7 +48,7 @@ session. Each is backed by the builder, so a slip fails the build.
 | `.claude/rules/wiki-writing.md` | `wiki/**` | node kinds, folders, tags, frontmatter, article shape, naming, linking, people, log and idea mechanics, the guarded write-side rules |
 | `.claude/rules/images-drawings.md` | `wiki/**/assets/**`, `Excalidraw/**` | images, figures and drawings, and how drawings render |
 | `.claude/rules/obsidian.md` | `.obsidian/**`, `templates/**` | the Obsidian skills and plugins, and the versioned setup |
-| `.claude/rules/tooling.md` | `tools/**`, `.claude/**` | the tools, the hooks that enforce three traps, the layer every other agent reads, Windows file locks |
+| `.claude/rules/tooling.md` | `tools/**`, `.claude/**` | the tools, the hooks for four traps, the layer every other agent reads, Windows file locks |
 
 ## Skills
 
