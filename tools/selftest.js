@@ -599,6 +599,17 @@ const hubNaming = body => wnode('wiki/projects/review.md', { kind: 'hub' }, `---
 eq('D58: the build catches a person named without a link', W.unlinkedPeople([person, hubNaming('Priya Shah led the review.')], R.OWNER.slug).length, 1);
 eq('D58: a linked person passes', W.unlinkedPeople([person, hubNaming('[[priya-shah|Priya Shah]] led the review.')], R.OWNER.slug).length, 0);
 eq('D58: the owner needs no link', W.unlinkedPeople([owner, hubNaming('Robin Owner led the review.')], R.OWNER.slug).length, 0);
+{
+  const unstated = V.pronounPersons([{ slug: 'eva-cole', title: 'Eva Cole', aliases: ['Eva'] }], [{ slug: 'pia-jain', names: ['Pia Jain', 'pia.jain'], pronouns: 'she/her' }]);
+  const logNode = body => wnode('wiki/journal/journal-2030-01.md', { kind: 'log' }, `---\ntitle: Journal\n---\n\n### 2030-01-02 (2-Jan-30)\n\n- ${body}\n`);
+  const noHead = () => null;
+  eq('D97: a new line giving a pronoun to someone with none stated fails', W.unstatedPronouns([logNode('The owner emailed Eva and asked her for the ID.')], unstated, noHead).map(h => h.slug).join(), 'eva-cole');
+  const committed = logNode('The owner emailed Eva and asked her for the ID.');
+  eq('D97: a committed line is not re-flagged', W.unstatedPronouns([committed], unstated, () => committed.lines.join('\n')).length, 0);
+  eq('D97: a stated pronoun passes', W.unstatedPronouns([logNode('Pia Jain said she would send it.')], unstated, noHead).length, 0);
+  eq('D97: a person without a node is matched by the names as written', W.unstatedPronouns([logNode('Pull pia.jain in, she is a good fit.')], unstated, noHead).length, 0);
+  eq('D97: a verbatim node is the source\'s words', W.unstatedPronouns([wnode('wiki/x/a-full-text.md', { verbatim: 'true' }, 'Eva said she would.')], unstated, noHead).length, 0);
+}
 const iconFx = path.join(require('os').tmpdir(), `iconfx-${process.pid}`);
 fs.mkdirSync(path.join(iconFx, 'wiki', 'journal'), { recursive: true });
 fs.mkdirSync(path.join(iconFx, '.obsidian'), { recursive: true });

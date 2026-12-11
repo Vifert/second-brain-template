@@ -255,10 +255,13 @@ console.log(`   status owners: ${owners} · open (on Now): ${openCount}`);
 // A person's own node counts in full; elsewhere, lines that name or link them.
 // Heuristic, so it is a watch list for review, not a verdict.
 H('9. PRONOUNS');
-const persons = parsedNodes.filter(n => n.rel.includes('/people/') && path.basename(n.abs, '.md') !== R.OWNER.slug).map(n => {
+// People without a node, with the pronouns the owner stated, count too (D97).
+const nodelessFile = path.join(__dirname, 'people-without-nodes.json');
+const nodeless = fs.existsSync(nodelessFile) ? JSON.parse(rd(nodelessFile)).people || [] : [];
+const persons = V.pronounPersons(parsedNodes.filter(n => n.rel.includes('/people/') && path.basename(n.abs, '.md') !== R.OWNER.slug).map(n => {
   const aliases = Array.isArray(n.fm.aliases) ? n.fm.aliases : n.fm.aliases ? [n.fm.aliases] : [];
-  return { slug: path.basename(n.abs, '.md'), pronouns: n.fm.pronouns || '', names: V.mentionNames(n.fm.title, aliases).map(x => V.nameRegex(x)) };
-});
+  return { slug: path.basename(n.abs, '.md'), title: n.fm.title, aliases, pronouns: n.fm.pronouns };
+}), nodeless);
 const scan = [...allMd, path.join(VAULT, 'HANDOFF.md'), ...V.walk(path.join(VAULT, 'output'))].filter(fs.existsSync);
 const suspects = [];
 for (const abs of scan) {

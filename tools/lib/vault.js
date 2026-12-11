@@ -437,6 +437,19 @@ function pronounHit(line, person, ownNode, owner = ownerOf()) {
  * pronoun set written as notation ("she/her") is not a pronoun at all.
  * Returns the slugs to review.
  */
+/**
+ * Everyone the pronoun checks know: each person node, plus the people the
+ * owner chose to keep out of wiki/people/ (tools/people-without-nodes.json,
+ * D97), whose names are matched as written. people is [{ slug, title,
+ * aliases, pronouns }]; extra is [{ slug, names, pronouns }].
+ */
+function pronounPersons(people, extra = []) {
+  return [
+    ...people.map(p => ({ slug: p.slug, pronouns: p.pronouns || '', names: mentionNames(p.title, p.aliases || []).map(x => nameRegex(x)) })),
+    ...extra.map(e => ({ slug: e.slug, pronouns: e.pronouns || '', names: (e.names || []).map(x => nameRegex(x)) })),
+  ];
+}
+
 const PRONOUN_SET = /\b(?:she\/her|he\/him|they\/them)\b/gi;
 function pronounSuspects(line, persons, ownSlug, owner = ownerOf()) {
   const text = String(line).replace(PRONOUN_SET, ' ');
@@ -712,5 +725,5 @@ module.exports = {
   iconlessFolders, overBudget, strayLogHeadings, numberWords, creditCount, templateDefects, shimProblems, templateOnlyLeft, TEMPLATE_ONLY, sicTakesSide, codeIdentifiers, openingPronoun, tagProblems, nearDuplicateTags, inlineTags, secretSettings, rewrittenLines, strayNote, settingDrift, referenceBlocks,
   walk, parseFm, blankFences, blankInlineCode, extractLinks, drawingEmbeds, mediaOwner, untranscribed, controlCharLines, lineCount,
   splitRow, isRealDate, parseStatusLog, dateForms, shortDate, logHeading, mentionsDate, volatileHits, takeaways,
-  mentionNames, nameRegex, flattenLinks, findMentions, ownerOf, pronounHit, pronounSuspects, MONTHS, norm,
+  mentionNames, nameRegex, flattenLinks, findMentions, ownerOf, pronounHit, pronounSuspects, pronounPersons, MONTHS, norm,
 };

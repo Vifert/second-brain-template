@@ -66,4 +66,33 @@ function unlinkedPeople(nodes, ownerSlug) {
   return hits;
 }
 
-module.exports = { forbiddenClaims, fenceExampleIssues, sidedSic, unlinkedPeople };
+// D97: a gendered pronoun for someone whose pronouns were never stated, on a
+// line written since the last commit. In Vifert's vault, where this was built,
+// the audit's watch list (D25) found "asked her" for a colleague nine days
+// after it was written, and "she" for someone in the very entry that said her
+// pronouns were not stated: guesses caught only when the owner next asked for
+// an audit. Only new or changed lines count, so history already reviewed is
+// never re-flagged; verbatim nodes are the source's own words. Logs count.
+// headOf(rel) returns the committed text, or null for a new file.
+function unstatedPronouns(nodes, persons, headOf) {
+  const hits = [];
+  for (const n of nodes) {
+    if (n.fm.verbatim === 'true' || n.rel === R.NOW_PATH) continue;
+    const head = headOf(n.rel);
+    const old = new Map();
+    for (const l of head ? head.replace(/\r\n/g, '\n').split('\n') : []) old.set(l, (old.get(l) || 0) + 1);
+    const ownSlug = n.rel.includes('/people/') ? slugOf(n) : null;
+    n.lines.forEach((line, i) => {
+      if (!line.trim()) return;
+      const seen = old.get(line) || 0;
+      if (seen) { old.set(line, seen - 1); return; }
+      for (const slug of V.pronounSuspects(line, persons, ownSlug)) {
+        const p = persons.find(x => x.slug === slug);
+        if (p && !p.pronouns) hits.push({ rel: n.rel, line: i + 1, slug });
+      }
+    });
+  }
+  return hits;
+}
+
+module.exports = { forbiddenClaims, fenceExampleIssues, sidedSic, unlinkedPeople, unstatedPronouns };
