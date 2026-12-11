@@ -62,6 +62,35 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
 
+### 1.3 — unstated pronouns fail the build (recommended)
+
+1.3 makes the builder fail a line written since the last commit that gives a
+gendered pronoun to someone whose pronouns you never stated (D97). Until now
+only `/vault-audit` flagged such a line, as a watch item, so a guess could sit
+in the vault until the next audit. A vault set up from an earlier 1.x keeps
+working as it is; nothing in it has to change. To take the guard, ask your
+agent to do these steps, or do them yourself:
+
+1. Commit your vault first. The guard checks only lines changed since the
+   last commit, so everything already committed is left alone.
+2. Save a copy of your `tools/`, take the new one, then carry your own
+   settings across as in 1.1 step 1: `OWNER` and the tag facets in
+   `tools/lib/rules.js`, the topics in `tools/build-index.js`, your
+   `tools/probes.json`, and your own rows at the end of `tools/DEFECTS.md`.
+   The new `tools/people-without-nodes.json` starts empty.
+3. Add this bullet to the end of § People in `.claude/rules/wiki-writing.md`:
+
+   ```markdown
+   - The build fails a line written since the last commit that gives a gendered
+     pronoun to someone whose pronouns I never stated (D97). Someone I keep
+     without a node has my stated pronouns in `tools/people-without-nodes.json`.
+   ```
+
+4. If you keep anyone without a person node, list them in
+   `tools/people-without-nodes.json` with the pronouns you stated, for example
+   `{ "slug": "sam-lee", "names": ["Sam Lee", "Sam"], "pronouns": "he/him", "stated": "2026-12-11" }`.
+5. `node tools/selftest.js` and `node tools/build-index.js`, both clean.
+
 ### 1.2.1 — contact details may be stored (optional)
 
 `/vault-compile` no longer forbids transcribing third parties' contact

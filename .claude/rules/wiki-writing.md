@@ -311,6 +311,9 @@ Full detail. Predictable headings. Tables for reference material.
   fails a node that names a person without linking them (D58); logs and
   verbatim full texts keep their words as written.
 - Record names exactly as given; extra forms go in aliases.
+- The build fails a line written since the last commit that gives a gendered
+  pronoun to someone whose pronouns I never stated (D97). Someone I keep
+  without a node has my stated pronouns in `tools/people-without-nodes.json`.
 
 ## Linking
 

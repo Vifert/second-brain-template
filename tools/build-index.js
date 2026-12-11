@@ -341,6 +341,12 @@ const fenceIssues = W.fenceExampleIssues(fences);
 for (const x of fenceIssues) problems.push(`FENCE EXAMPLE FAILS — every _forbidden entry needs catches and passes that behave (D50): ${x}`);
 for (const s of W.sidedSic(writeNodes)) problems.push(`[sic] PICKS A SIDE in an unsettled contradiction at ${s.rel}:${s.line} — use a neutral [added: …] note, or name who settled it (D51): ${s.note}`);
 for (const u of W.unlinkedPeople(writeNodes, R.OWNER.slug)) problems.push(`PERSON NAMED WITHOUT A LINK at ${u.rel}:${u.line} — link [[${u.slug}]] (D58)`);
+// A pronoun nobody stated, on a line written since the last commit (D97).
+const nodelessFile = path.join(__dirname, 'people-without-nodes.json');
+const nodelessPeople = fs.existsSync(nodelessFile) ? JSON.parse(fs.readFileSync(nodelessFile, 'utf8')).people || [] : [];
+const pronounPeople = V.pronounPersons(nodes.filter(n => n.rel.includes('/people/') && path.basename(n.rel, '.md') !== R.OWNER.slug)
+  .map(n => ({ slug: path.basename(n.rel, '.md'), title: n.fm.title, aliases: n.aliases, pronouns: n.fm.pronouns })), nodelessPeople);
+for (const u of W.unstatedPronouns(writeNodes, pronounPeople, headFile)) problems.push(`PRONOUN FOR SOMEONE WHOSE PRONOUNS ARE NOT STATED at ${u.rel}:${u.line} — ${u.slug}: write their name or they/them, or record the pronouns the owner states, in their node or tools/people-without-nodes.json (D25, D97)`);
 // The rules lean on a few Obsidian settings, and a running Obsidian writes its
 // in-memory copy back over a file edited under it (D69, D71).
 if (fs.existsSync(path.join(VAULT, '.obsidian'))) {

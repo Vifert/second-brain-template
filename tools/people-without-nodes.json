@@ -1,0 +1,4 @@
+{
+  "_about": "People the owner chose not to give a person node, with the pronouns the owner stated for them. The pronoun checks in the builder and the audit read this list beside wiki/people/, so a correct pronoun for someone without a node is not flagged and a wrong one still is (D97). Each entry is { \"slug\", \"names\", \"pronouns\", \"stated\" }; names are matched case-sensitively, whole-word, as written, so an email handle such as \"sam.lee\" can be one.",
+  "people": []
+}
