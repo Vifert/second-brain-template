@@ -112,43 +112,100 @@ function pick(pool, placed, folder, weights, floor) {
   return best;
 }
 
+/** Colours no rule may change and every placement counts — the owner's colour for uncoloured nodes (D102). */
+function fixedColours(cfg) { return new Map((cfg.fixedNodes || []).map(n => [n.name, n.colour])); }
+
+/** The closest pair in a set of colours, as [ΔE, nameA, nameB]. */
+function closest(colours) {
+  const e = [...colours];
+  let best = [Infinity, null, null];
+  for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) {
+    const d = deltaE(e[i][1], e[j][1]);
+    if (d < best[0]) best = [d, e[i][0], e[j][0]];
+  }
+  return best;
+}
+
+/**
+ * Every member's colour chosen together, to push the closest pair as far apart
+ * as the palette allows (D102): picking one folder at a time, most-linked first,
+ * stalls at the floor while better arrangements exist — measured on Vifert's
+ * vault, about ΔE 20 one at a time against 24 together. Starts from `start`,
+ * then from seeded random arrangements, and keeps the best: the same inputs
+ * always give the same colours. `fixed` colours are counted and never moved.
+ */
+function spread(members, start, fixed, cfg, starts = 8) {
+  const pool = candidates(cfg), labs = pool.map(toLab);
+  let seed = 0x2f6b1a3d;
+  const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+  let best = null;
+  for (let s = 0; s < starts; s++) {
+    const m = new Map([...fixed].map(([k, c]) => [k, toLab(c)]));
+    const idx = new Map();
+    for (const f of members) {
+      const i = s === 0 && start.has(f) ? pool.findIndex(c => deltaE(c, start.get(f)) === 0) : -1;
+      const k = i >= 0 ? i : Math.floor(rand() * pool.length);
+      idx.set(f, k); m.set(f, labs[k]);
+    }
+    for (let it = 0; it < 4000; it++) {
+      let wd = Infinity, pair = null;
+      const e = [...m];
+      for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) { const d = deltaELab(e[i][1], e[j][1]); if (d < wd) { wd = d; pair = [e[i][0], e[j][0]]; } }
+      let moved = false;
+      for (const f of pair) {
+        if (fixed.has(f)) continue;
+        let bk = -1, bs = wd;
+        for (let k = 0; k < labs.length; k++) {
+          let d = Infinity;
+          for (const [g, l] of m) { if (g === f) continue; d = Math.min(d, deltaELab(labs[k], l)); if (d <= bs) break; }
+          if (d > bs + 1e-9) { bs = d; bk = k; }
+        }
+        if (bk >= 0) { idx.set(f, bk); m.set(f, labs[bk]); moved = true; break; }
+      }
+      if (!moved) break;
+    }
+    const colours = new Map(members.map(f => [f, pool[idx.get(f)]]));
+    const min = closest(new Map([...colours, ...fixed]))[0];
+    if (!best || min > best.min) best = { colours, min };
+  }
+  return best;
+}
+
 /**
  * Colours for every member — folders, and theme nodes the tool can set — with
  * existing colours kept where they still clear the floors (D86). `fixed` are
- * colours the tool cannot change (a theme node with no way to set it): every
- * member keeps its distance from them, and they are never returned.
+ * colours the tool cannot change (a theme node with no way to set it, or the
+ * owner's colour for uncoloured nodes): every member keeps its distance from
+ * them, and they are never returned. When the kept colours leave no room at the
+ * floor, every colour is chosen again together (D102), and any member still in a
+ * pair under the floor is reported as relaxed.
  */
 function assign(members, existing, weights, cfg, fixed = new Map()) {
   const pool = candidates(cfg);
   const total = f => [...weights].reduce((s, [k, v]) => s + (k.split('|').includes(f) ? v : 0), 0);
   const order = list => [...list].sort((a, b) => total(b) - total(a) || a.localeCompare(b));
   const own = placed => new Map([...placed].filter(([f]) => !fixed.has(f)));
-  const fresh = floor => {
-    const placed = new Map(fixed);
-    for (const f of order(members)) { const c = pick(pool, placed, f, weights, floor); if (!c) return null; placed.set(f, c); }
-    return own(placed);
-  };
   // Keep an existing colour only if it is visible and clears the full floor
   // against everything kept before it, most-linked first; the rest are
-  // reassigned below. Picking is deterministic, so a colour that was relaxed
-  // for want of room comes back the same while nothing around it changes.
+  // picked below. Picking is deterministic, so colours stay put while nothing
+  // around them changes.
   const placed = new Map(fixed);
   for (const f of order(members.filter(m => existing.has(m)))) {
     const c = existing.get(f);
     if (contrast(c, cfg.background) >= cfg.minContrast && [...placed.values()].every(d => deltaE(c, d) >= cfg.minDeltaE)) placed.set(f, c);
   }
-  const relaxed = [];
+  let short = false;
   for (const f of order(members.filter(x => !placed.has(x)))) {
-    let c = pick(pool, placed, f, weights, cfg.minDeltaE);
-    if (!c) { c = pick(pool, placed, f, weights, cfg.fallbackDeltaE); if (c) relaxed.push(f); }
-    if (!c) {
-      const all = fresh(cfg.minDeltaE) || fresh(cfg.fallbackDeltaE);
-      if (!all) throw new Error(`graph-colours: ${members.length} colours cannot all clear ΔE ${cfg.fallbackDeltaE}`);
-      return { colours: all, relaxed: [], recoloured: true };
-    }
+    const c = pick(pool, placed, f, weights, cfg.minDeltaE);
+    if (!c) { short = true; break; }
     placed.set(f, c);
   }
-  return { colours: own(placed), relaxed, recoloured: false };
+  if (!short) return { colours: own(placed), relaxed: [], recoloured: false };
+  const best = spread(members, new Map([...existing, ...own(placed)]), fixed, cfg);
+  if (best.min < cfg.fallbackDeltaE) throw new Error(`graph-colours: ${members.length} colours cannot all clear ΔE ${cfg.fallbackDeltaE}`);
+  const all = new Map([...best.colours, ...fixed]);
+  const relaxed = members.filter(f => [...all].some(([g, c]) => g !== f && deltaE(best.colours.get(f), c) < cfg.minDeltaE));
+  return { colours: best.colours, relaxed, recoloured: true };
 }
 
 /**
@@ -187,12 +244,13 @@ function existingColours(list) {
 function problems(folders, list, cfg, theme = new Map()) {
   const out = [];
   const have = existingColours(list);
-  const label = f => (theme.has(f) ? f : `${f}/`);
+  const label = f => (theme.has(f) || fixedColours(cfg).has(f) ? f : `${f}/`);
   for (const g of list || []) if (!QUERY.test(String(g.query || '').trim())) out.push(`a colour group this tool does not own: ${g.query}`);
   for (const f of folders) if (!have.has(f)) out.push(`${f}/ has no colour group`);
   for (const f of have.keys()) if (!folders.includes(f)) out.push(`the group for ${f}/ names a folder that no longer gets a colour`);
-  const all = [...have, ...theme];
-  for (const [f, c] of all) if (contrast(c, cfg.background) < cfg.minContrast) out.push(`${label(f)} ${hex(c)} has contrast ${contrast(c, cfg.background).toFixed(1)}:1, under ${cfg.minContrast}:1`);
+  // The owner's uncoloured nodes count too: a folder close to them reads as unfiled (D102).
+  const all = [...have, ...theme, ...fixedColours(cfg)];
+  for (const [f, c] of [...have, ...theme]) if (contrast(c, cfg.background) < cfg.minContrast) out.push(`${label(f)} ${hex(c)} has contrast ${contrast(c, cfg.background).toFixed(1)}:1, under ${cfg.minContrast}:1`);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const d = deltaE(all[i][1], all[j][1]);
     if (d < cfg.fallbackDeltaE) out.push(`${label(all[i][0])} and ${label(all[j][0])} are only ΔE ${d.toFixed(1)} apart`);
@@ -200,4 +258,4 @@ function problems(folders, list, cfg, theme = new Map()) {
   return out;
 }
 
-module.exports = { contrast, deltaE, deltaELab, colourFolders, folderOf, linkWeights, assign, themeColours, groups, existingColours, problems, hex, toInt, fromInt, fromHex };
+module.exports = { contrast, deltaE, deltaELab, colourFolders, folderOf, linkWeights, assign, spread, closest, fixedColours, themeColours, groups, existingColours, problems, hex, toInt, fromInt, fromHex };

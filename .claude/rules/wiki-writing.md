@@ -143,7 +143,10 @@ column, so none of this costs anything at query time.
 path <TAB> heading <TAB> start-line <TAB> end-line <TAB> gist
 ```
 Gives an exact `sed -n 'A,Bp'` range with **no discovery read**. This is how
-dated log entries and single article sections are reached.
+dated log entries and single article sections are reached. A dated heading's
+gist opens with the day spelled as I type it — `24 September 2026 · 24 Sep ·
+Sep 24 · September 24` — so "what did I do on 24 Sep" hits the entry, not a
+node that mentions the date in prose (D99).
 
 ### `wiki/_links.tsv` — the edge table
 ```

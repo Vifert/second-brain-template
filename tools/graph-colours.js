@@ -20,14 +20,17 @@ const linksFile = path.join(VAULT, 'wiki', '_links.tsv');
 const rows = fs.existsSync(linksFile) ? fs.readFileSync(linksFile, 'utf8').trim().split('\n').map(r => r.split('\t')) : [];
 const members = theme.settable ? [...folders, ...theme.colours.keys()] : folders;
 const existing = new Map([...G.existingColours(graph.colorGroups), ...(theme.settable ? theme.colours : [])]);
-const res = G.assign(members, existing, G.linkWeights(rows, folders), cfg, theme.settable ? new Map() : theme.colours);
-const shown = new Map([...res.colours, ...(theme.settable ? [] : theme.colours)]);
+// Fixed: the owner's colour for uncoloured nodes always (D102), and theme nodes when Style Settings cannot set them.
+const fixed = new Map([...G.fixedColours(cfg), ...(theme.settable ? [] : theme.colours)]);
+const res = G.assign(members, existing, G.linkWeights(rows, folders), cfg, fixed);
+const shown = new Map([...res.colours, ...fixed]);
 for (const [f, c] of [...shown].sort()) {
   const near = Math.min(...[...shown].filter(([g]) => g !== f).map(([, d]) => G.deltaE(c, d)));
-  const note = res.relaxed.includes(f) ? `  (floor relaxed to ${cfg.fallbackDeltaE})` : !res.colours.has(f) ? '  (fixed: Style Settings is not installed)' : '';
-  console.log(`${(theme.colours.has(f) ? f : f + '/').padEnd(28)} ${G.hex(c)}  contrast ${G.contrast(c, cfg.background).toFixed(1)}:1  nearest ΔE ${near.toFixed(1)}${note}`);
+  const why = G.fixedColours(cfg).has(f) ? 'fixed: the owner\'s colour for uncoloured nodes' : 'fixed: Style Settings is not installed';
+  const note = res.relaxed.includes(f) ? `  (under the ΔE ${cfg.minDeltaE} floor — as close as the palette allows)` : !res.colours.has(f) ? `  (${why})` : '';
+  console.log(`${(theme.colours.has(f) || fixed.has(f) ? f : f + '/').padEnd(28)} ${G.hex(c)}  contrast ${G.contrast(c, cfg.background).toFixed(1)}:1  nearest ΔE ${near.toFixed(1)}${note}`);
 }
-if (res.recoloured) console.log('graph-colours: no colour cleared the fallback floor, so every colour was reassigned');
+if (res.recoloured) console.log(`graph-colours: the kept colours left no room at ΔE ${cfg.minDeltaE}, so every colour was chosen again together (D102)`);
 if (process.argv.includes('--dry')) process.exit(0);
 graph.colorGroups = G.groups(new Map([...res.colours].filter(([f]) => folders.includes(f))));
 fs.writeFileSync(file, JSON.stringify(graph, null, 2));

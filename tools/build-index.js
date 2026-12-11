@@ -340,7 +340,7 @@ for (const c of W.forbiddenClaims(writeNodes, fences)) problems.push(`CORRECTED 
 const fenceIssues = W.fenceExampleIssues(fences);
 for (const x of fenceIssues) problems.push(`FENCE EXAMPLE FAILS — every _forbidden entry needs catches and passes that behave (D50): ${x}`);
 for (const s of W.sidedSic(writeNodes)) problems.push(`[sic] PICKS A SIDE in an unsettled contradiction at ${s.rel}:${s.line} — use a neutral [added: …] note, or name who settled it (D51): ${s.note}`);
-for (const u of W.unlinkedPeople(writeNodes, R.OWNER.slug)) problems.push(`PERSON NAMED WITHOUT A LINK at ${u.rel}:${u.line} — link [[${u.slug}]] (D58)`);
+for (const u of W.unlinkedPeople(writeNodes, R.OWNER.slug)) problems.push(`PERSON NAMED WITHOUT A LINK at ${u.rel}:${u.line} — link [[${u.slug}]] (D58, D105)`);
 // A pronoun nobody stated, on a line written since the last commit (D97).
 const nodelessFile = path.join(__dirname, 'people-without-nodes.json');
 const nodelessPeople = fs.existsSync(nodelessFile) ? JSON.parse(fs.readFileSync(nodelessFile, 'utf8')).people || [] : [];
@@ -548,6 +548,21 @@ for (const n of nodes) {
 }
 fs.writeFileSync(path.join(WIKI, '_index.tsv'), indexRows.map(r => r.join('\t')).join('\n') + '\n');
 
+// An identifier only a log names routes nowhere (D54). The audit fails it, but
+// the audit runs when the owner asks (D78), so the builder warns at write time (D98).
+{
+  const logIds = new Map(), homeIds = new Set();
+  for (const n of nodes) {
+    for (const id of V.codeIdentifiers(n.allLines.slice(n.fmLines).join('\n'))) {
+      if (n.kind !== 'log') { homeIds.add(id.toLowerCase()); continue; }
+      if (!logIds.has(id.toLowerCase())) logIds.set(id.toLowerCase(), { id, where: new Set() });
+      logIds.get(id.toLowerCase()).where.add(n.rel);
+    }
+  }
+  const stray = V.logOnlyIdentifiers(logIds, homeIds, indexRows.map(r => r.join('\t')).join('\n'));
+  if (stray.length) warnings.push(`${stray.length} identifier(s) named only in a log — capture each in the node that explains it (D54, D98): ${stray.map(x => `${x.id} (${[...x.where][0]})`).join(', ')}`);
+}
+
 // --- _cards.tsv ---
 // A person's stated pronouns ride on their card title, so every lookup of
 // them carries the only pronouns anyone may use for them (D25). Card-only,
@@ -557,12 +572,16 @@ fs.writeFileSync(path.join(WIKI, '_cards.tsv'), sorted.map(n => [n.rel, cardTitl
 
 // --- _sections.tsv ---
 const secRows = [];
+let nDatedGists = 0;
 for (const n of sorted) {
   for (const s of n.sections) {
     // gist skips embed lines and fenced code, so a figure section's gist is its caption
     const body = n.code.slice(s.start, Math.min(s.end, s.start + 10)).filter(l => l.trim() && !/^\s*!\[\[/.test(l));
     const gist = clean(body.join(' ').replace(/^[-*>#|\s]+/, '')).slice(0, 150);
-    secRows.push([n.rel, s.title, s.start, s.end, gist].join('\t'));
+    // A dated heading's gist leads with the day as the owner types it (D99).
+    const day = V.headingDateWords(s.title);
+    if (day) nDatedGists++;
+    secRows.push([n.rel, s.title, s.start, s.end, day ? `${day} — ${gist}` : gist].join('\t'));
   }
 }
 fs.writeFileSync(path.join(WIKI, '_sections.tsv'), secRows.join('\n') + '\n');
@@ -657,13 +676,35 @@ const renderMaster = (_created, updated) => ['# Knowledge Base Index', '',
 // reading back the previous date.
 writeGenerated(path.join(WIKI, '_master-index.md'), renderMaster, /Last (?:updated|compiled) ([0-9-]+)\./);
 
+// No stray tags anywhere Obsidian shows: a "#" that prose, a PR number or a
+// quote happens to hold lands in the tag pane (D103). It runs after every
+// generated file is rewritten (D104): run before, it failed a fixed source once
+// more through the stale copy of its summary or Status Log row in _index.md and
+// now.md. Wiki tags are facets, checked by D65, which reads only tags that start
+// with a letter, so here the wiki is checked for the digit-first ones. The raw/
+// inbox is the owner's own notes, left alone; raw/_compiled/ is checked.
+{
+  const strayFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+    const p = path.join(dir, e.name), r = relOf(p);
+    if (['.git', '.obsidian', 'node_modules', '.trash'].includes(e.name)) return [];
+    if (e.isDirectory()) return (r === 'raw' ? [path.join(p, R.RAW_COMPILED)].filter(fs.existsSync).flatMap(strayFiles) : strayFiles(p));
+    return e.name.endsWith('.md') ? [p] : [];
+  });
+  for (const f of strayFiles(VAULT)) {
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+    const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
+    let tags = V.obsidianTags(end > 0 ? lines.slice(end + 1) : lines);
+    if (relOf(f).startsWith('wiki/')) tags = tags.filter(t => !/^[A-Za-z]/.test(t));
+    if (tags.length) problems.push(`STRAY TAG — Obsidian reads this hash as a tag; escape it as \\# or put it in a code span (D103, D104): ${relOf(f)}: ${[...new Set(tags)].map(t => '#' + t).join(', ')}`);
+  }
+}
 // --- report ---
 const cardBytes = sorted.map(n => Buffer.byteLength(n.card)).sort((a, b) => a - b);
 const pct = p => cardBytes[Math.floor(cardBytes.length * p)] || 0;
 console.log(`nodes:        ${nodes.length}`);
 console.log(`by kind:      ${Object.entries(kindCounts).map(([k, v]) => `${k}=${v}`).join('  ')}`);
 console.log(`by topic:     ${counts.map(([t, n]) => `${t}=${n}`).join('  ')}`);
-console.log(`sections:     ${secRows.length}`);
+console.log(`sections:     ${secRows.length}; ${nDatedGists} dated, each gist leading with the day as typed (D99)`);
 console.log(`edges:        ${uniqEdges.length}`);
 console.log(`mentions:     ${mentionRows.length} rows for ${new Set(mentionRows.map(r => r[0])).size} people`);
 console.log(`tags:         ${new Set(nodes.flatMap(n => n.tags)).size} distinct, in ${new Set(nodes.flatMap(n => n.tags.map(t => t.split('/')[0]))).size} of ${Object.keys(R.TAG_FACETS).length} registered facets (D65)`);

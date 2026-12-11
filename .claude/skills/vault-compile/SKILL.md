@@ -89,7 +89,10 @@ routed to the wrong topic. Optional, and it shapes only the plan.
    at catching a number that drifted — but it raises candidates only, and the
    source settles every one of them.
 6. Move the source into `raw/_compiled/` — and treat it as deleted from that
-   moment on, because it may be.
+   moment on, because it may be. Nothing there carries a tag or a link: escape
+   any hash its text holds that Obsidian would read as a tag (`#12-` → `\#12-`),
+   and never link a compiled source into the wiki — it is disposable and out of
+   the query path. The builder fails a tag there (D103).
 
 When a batch compiles notes distilled from sources that were compiled earlier
 — a converted vault's old notes after its `raw/sources/` — read every note in
