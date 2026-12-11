@@ -5,6 +5,13 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) as defined for this project in
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
+## [1.3.1](https://github.com/Vifert/second-brain-template/compare/v1.3.0...v1.3.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* port eight guards from the reference vault (D98-D105) ([#33](https://github.com/Vifert/second-brain-template/issues/33)) ([b8215ff](https://github.com/Vifert/second-brain-template/commit/b8215ffc76619c68784e27126dcd77dedf0f58f6))
+
 ## [1.3.0](https://github.com/Vifert/second-brain-template/compare/v1.2.1...v1.3.0) (2026-12-11)
 
 
