@@ -1,7 +1,9 @@
 name: pr-title
-# pull_request_target is safe here: this job never checks out the PR's code.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repositories by default (first seen here on 3 December 2026); the check reads
+# only the PR title, so the read-only token pull_request gives is enough.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 permissions:
   pull-requests: read
