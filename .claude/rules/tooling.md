@@ -35,7 +35,10 @@ bash that would execute backticks (D13), CRLF from Python's `write_text`
 (D76), control bytes from a `\u` escape typed into Write or Edit (D03), and a
 check piped into `tail` or `grep` and then chained with `&&`, where the pipe
 hides the check's failure (D101). Test a check's exit code, never a piped tail.
-A SessionStart hook pulls once when the vault has a remote, fast-forward only,
+A PreToolUse hook refuses a change to Claude Code's global memory until the
+owner's latest message answers the numbered memory list that `/vault-handoff`
+or setup shows (D111); reading memory is never refused. It is Claude Code's
+alone. A SessionStart hook pulls once when the vault has a remote, fast-forward only,
 and prints a "Vault sync" line for anything it will not force (D110); it is
 Claude Code's alone. Any other agent does the same by hand at the start of a
 session, not a resume: if `git remote` lists one, `git fetch`, `git merge

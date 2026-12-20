@@ -29,8 +29,24 @@ assumptions. Do each step; skip one that has nothing to do.
    that holds it — the always-on core, `AGENTS.md`, or a `.claude/rules/` file — and grep the
    vault and `tools/` for its old wording (D20). If nothing changed, say so and
    leave them.
-4. **Global memory** at `{{MEMORY_PATH}}`: anything important enough to
-   outlive this vault, one fact per file, with its pointer in `MEMORY.md`.
+4. **Global memory at `{{MEMORY_PATH}}`: review, list, ask — never change it on
+   your own** (D111). One fact per file, each with its pointer in `MEMORY.md`.
+   Cleaning it up matters more than adding to it.
+   1. Run `node tools/memory-review.js`. It lists every note, oldest first,
+      and what is mechanically wrong: index lines pointing nowhere, notes the
+      index leaves out, broken links, vault paths that are gone, near-duplicates.
+   2. Read every note against what this session and the vault now say: what is
+      outdated, wrong, or no longer wanted.
+   3. Then what is missing: anything from this session important enough to
+      outlive the vault, or a note that needs an update.
+   4. **Nothing worth changing**: say so in one line ("Memory: nothing to
+      change") and ask nothing; do not raise memory every handoff. Otherwise
+      show it all as one numbered list, removals and fixes first, then updates,
+      then additions, each with the note and the change in a line. End with,
+      word for word: ❓ **Which memory changes should I make?**
+   5. Change only the items the owner picks in their reply, then say what
+      changed. In Claude Code a hook refuses any memory change until their
+      latest message answers that question; "none" leaves memory as it is.
 5. **Build, self-test, commit, push.** `node tools/build-index.js` must end
    `PROBLEMS: none`; run `node tools/selftest.js` if tooling changed. Check the
    exit status, never a piped tail. Commit with the counts that changed —

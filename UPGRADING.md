@@ -62,6 +62,28 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
 
+### 1.5.0 — global memory changes only when you pick them (recommended)
+
+1.5.0 stops the agent writing, updating or deleting its global memory on its
+own (D111). At each `/vault-handoff` it now reviews the existing memory notes
+first (`node tools/memory-review.js` lists every note and what is mechanically
+wrong), then what is missing, and shows one numbered list ending with
+"Which memory changes should I make?"; it changes only what you pick in your
+reply. When nothing needs changing it says so in one line and asks nothing.
+In Claude Code a hook enforces it: a memory change is refused until your
+latest message answers that list. Reading memory is never refused, and there
+is no pop-up. A vault set up from an earlier 1.x keeps working as it is. To
+take it, ask your agent to do these steps, or do them yourself:
+
+1. Save a copy of your `tools/`, take the new one, then carry your own
+   settings across as in 1.1 step 1, plus your
+   `tools/people-without-nodes.json`.
+2. Take the new `PreToolUse` entry for `pre-memory-guard.js` in
+   `.claude/settings.json` (merge it into yours if you changed the file),
+   step 4 of `.claude/skills/vault-handoff/SKILL.md` (keep your memory path)
+   and `.claude/rules/tooling.md`, then run `node tools/agents-sync.js`.
+3. `node tools/selftest.js` and `node tools/build-index.js`, both clean.
+
 ### 1.4.0 — a pull at session start, grouping folders, two audit checks (recommended)
 
 1.4.0 brings five changes from Vifert's vault (D106–D110):

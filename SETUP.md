@@ -825,11 +825,13 @@ deferred, batches still to compile.
 **Global memory** (Claude Code; for another agent, see the end of this
 paragraph). Claude Code keeps memory for each project under
 `~/.claude/projects/<slug>/memory/`. The `<slug>` is the vault's absolute path
-with `:`, `\` and `/` each turned into `-` (`D:\Users\<you>\brain` →
+with every character that is not a letter or a digit turned into `-` (`D:\Users\<you>\brain` →
 `D--Users-<you>-brain`). If your harness shows you a memory directory, use
-exactly that path. Write it into `{{MEMORY_PATH}}`, and save short memory
-notes there: who your user is (only what they told you), the vault's location
-and design, and the NotebookLM setup. If your agent has a memory folder of its
+exactly that path. Write it into `{{MEMORY_PATH}}`. Then propose short memory
+notes as a numbered list (who your user is, only what they told you; the
+vault's location and design; the NotebookLM setup), ending with ❓ **Which
+memory changes should I make?**, and save only the ones they pick: a hook
+refuses any memory change they have not answered (D111). If your agent has a memory folder of its
 own, use that path instead. If it has no persistent memory, set
 `{{MEMORY_PATH}}` to "none" and delete step 4 from
 `.claude/skills/vault-handoff/SKILL.md`, then run `node tools/agents-sync.js`.

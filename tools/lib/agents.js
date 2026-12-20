@@ -81,10 +81,14 @@ function renderAgent(file, text) {
 function renderHooks(settingsText, existingText = null) {
   const hooks = (settingsText != null && JSON.parse(settingsText).hooks) || {};
   const out = {};
-  for (const [event, entries] of Object.entries(hooks)) {
+  for (let [event, entries] of Object.entries(hooks)) {
     // Codex's session-start event is unverified here, so the pull hook stays
     // Claude Code's; every other agent follows the AGENTS.md rule (D110).
     if (event === 'SessionStart') continue;
+    // The memory guard reads Claude Code's transcript and guards Claude Code's
+    // memory folder, so it stays Claude Code's too (D111).
+    entries = entries.filter(e => !(e.hooks || []).some(h => (h.args || []).join(' ').includes('pre-memory-guard.js')));
+    if (!entries.length) continue;
     out[event] = entries.map(e => {
       const entry = {};
       if (e.matcher) {
