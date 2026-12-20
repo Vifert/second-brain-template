@@ -543,7 +543,7 @@ const src = {
   selftest: stripComments(fs.readFileSync(__filename, 'utf8')),
   build: ['build-index.js', 'lib/vault.js', 'lib/text.js', 'lib/rules.js', 'lib/writechecks.js'].map(codeOf).join('\n'),
   audit: codeOf('audit.js'),
-  hook: ['lib/hooks.js', 'hooks/stop-rebuild.js', 'hooks/post-write-check.js', 'hooks/pre-bash-guard.js'].map(codeOf).join('\n'),
+  hook: ['lib/hooks.js', 'hooks/stop-rebuild.js', 'hooks/post-write-check.js', 'hooks/pre-bash-guard.js', 'hooks/session-start-pull.js', 'hooks/pre-memory-guard.js'].map(codeOf).join('\n'),
   excalidraw: ['excalidraw.js', 'lib/excalidraw.js'].map(codeOf).join('\n'),
 };
 const SKILLS = path.join(VAULT, '.claude', 'skills');
@@ -1166,6 +1166,78 @@ ok('D108: the audit checks closed owners for future wording', /futureAfterClose/
   const said = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   eq('D110: the owner\'s core.sshCommand runs, with BatchMode added', /^-o BatchMode=yes /.test(said), true);
 }
+// D111: the memory review behind /vault-handoff. Global memory changes only
+// after the owner picks the items; this finds what to put in front of him.
+{
+  const Mem = require('./lib/memory');
+  const note = (name, desc, body = '') => `---\nname: ${name}\ndescription: ${desc}\nmetadata:\n  type: feedback\n  modified: 2026-11-04T00:00:00.000Z\n---\n\n${body}\n`;
+  const files = {
+    'alpha.md': note('alpha', 'Alpha rule for the vault build index', 'See [[beta]] and [[ghost]]. Uses \`tools/build-index.js\` and \`tools/gone.js\`.'),
+    'beta.md': note('beta', 'Beta preference for LinkedIn posts'),
+    'gamma.md': note('gamma-other', 'Alpha rule for the vault build index pages'),
+  };
+  const index = '- [Alpha](alpha.md) — a\n- [Beta](beta.md) — b\n- [Missing](missing.md) — c\n';
+  const exists = rel => rel === 'tools/build-index.js';
+  const r = Mem.review({ files, index, exists });
+  const kinds = k => r.findings.filter(f => f.kind === k).map(f => f.note).join();
+  eq('D111: an index line pointing at no note is found', kinds('index-points-nowhere'), 'missing.md');
+  eq('D111: a note the index leaves out is found', kinds('not-in-index'), 'gamma.md');
+  eq('D111: a link to a note that does not exist is found', kinds('broken-link'), 'alpha.md');
+  eq('D111: a note whose name is not its file name is found', kinds('name-mismatch'), 'gamma.md');
+  eq('D111: a vault path the note names that is gone is found', r.findings.filter(f => f.kind === 'missing-path').map(f => f.detail).join(), 'tools/gone.js');
+  eq('D111: two notes saying nearly the same thing are found', kinds('near-duplicate'), 'alpha.md+gamma.md');
+  eq('D111: every note is listed with its date and summary', r.notes.map(n => n.file + ' ' + n.modified).join(), 'alpha.md 2026-11-04,beta.md 2026-11-04,gamma.md 2026-11-04');
+  const r2 = Mem.review({ files: { 'x.md': note('x', 'An example note', 'Embed it as \`![[name.excalidraw|800]]\`; logs are \`wiki/journal/journal-YYYY-MM.md\`.') }, index: '- [X](x.md) — x\\n', exists: () => false });
+  eq('D111: a link or a placeholder path inside a code example is not a finding', r2.findings.length, 0);
+  const r3 = Mem.review({ files: { 'y.md': note('y', 'Another example', 'Fenced:\n\`\`\`\n[[fenced-missing]]\n\`\`\`\nand \`\` [[double-missing]] \`\` and \`tools/selftest.js:42\` and \`tools/README.md#hooks\`') }, index: '- [Y](y.md) — y\n', exists: rel => rel === 'tools/selftest.js' || rel === 'tools/README.md' });
+  eq('D111: links in fenced or double-backtick code, and paths with a line or anchor, are not findings', r3.findings.map(f => f.detail).join(), '');
+  eq('D111: the memory folder follows from the vault path', Mem.memoryDir('D:\\vault\\brain', 'C:/h').replace(/\\/g, '/'), 'C:/h/.claude/projects/D--vault-brain/memory');
+}
+// D111: memory changes only after the owner answers the numbered list in chat.
+{
+  const mem = 'C:/h/.claude/projects/D--v-vault/memory';
+  const w = (tool, input) => H.memoryWrite(tool, input, mem);
+  eq('D111: writing a memory note is a memory change', w('Write', { file_path: mem.replace(/\//g, '\\') + '\\x.md' }), true);
+  eq('D111: editing a note elsewhere is not', w('Edit', { file_path: 'D:/v/wiki/x.md' }), false);
+  eq('D111: reading the memory folder from Bash is not', w('Bash', { command: `ls "${mem}" && cat "${mem}/MEMORY.md" | head -5` }), false);
+  eq('D111: deleting, moving or redirecting into it from Bash is', ['rm', 'mv a', 'printf x >'].map(c => w('Bash', { command: `${c} "${mem}/x.md"` })).join(), 'true,true,true');
+  eq('D111: a node script writing there is', w('Bash', { command: `node -e "require('fs').writeFileSync('${mem}/x.md','y')"` }), true);
+  const human = text => JSON.stringify({ type: 'user', origin: { kind: 'human' }, message: { role: 'user', content: text } });
+  const queued = text => JSON.stringify({ type: 'attachment', attachment: { type: 'queued_command', prompt: text } });
+  const said = text => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } });
+  const tool = JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'ok' }] } });
+  const list = 'Memory review\n1. Remove x\n2. Update y\n\n❓ **Which memory changes should I make?**';
+  eq('D111: a reply to the memory list approves', H.memoryApproved([human('/vault-handoff'), said(list), human('1 and 2'), tool].join('\n')), true);
+  eq('D111: a reply sent while the agent was working counts too', H.memoryApproved([human('/vault-handoff'), said(list), queued('do 2 only')].join('\n')), true);
+  eq('D111: "none" is not approval', H.memoryApproved([human('/vault-handoff'), said(list), human('none')].join('\n')), false);
+  eq('D111: with no memory list before the reply, nothing is approved', H.memoryApproved([human('/vault-handoff'), said('Done.'), human('ok')].join('\n')), false);
+  eq('D111: a list answered earlier does not approve a later change', H.memoryApproved([said(list), human('1'), said('Done.'), human('now add z')].join('\n')), false);
+  // Findings of the 21 December code-audit, one test each.
+  const note2 = (cmd) => H.memoryWrite('Bash', { command: cmd }, mem);
+  eq('D111: reading memory with grep, cat or a copy out is not a change', [`grep -n "=>" "${mem}/MEMORY.md"`, `cat "${mem}/a.md" > C:/other.txt`, `cp "${mem}/a.md" /elsewhere`, `grep -rn "rm" "${mem}"`].map(note2).join(), 'false,false,false,false');
+  eq('D111: other spellings of the memory folder are still caught', ['echo x > ~/.claude/projects/D--v-vault/memory/a.md', 'echo x > $HOME/.claude/projects/D--v-vault/memory/a.md', 'echo x > /c/h/.claude/projects/D--v-vault/memory/a.md', 'Set-Content $env:USERPROFILE\\.claude\\projects\\D--v-vault\\memory\\a.md x', 'cd ~/.claude/projects/D--v-vault && echo x > memory/a.md'].map(note2).join(), 'true,true,true,true,true');
+  eq('D111: writes by python, PowerShell or git are caught', [`python -c "open('${mem}/a.md','w')"`, `[IO.File]::WriteAllText('${mem}/a.md','x')`, `git -C "${mem}" checkout -- a.md`].map(note2).join(), 'true,true,true');
+  eq('D111: a Write path is resolved before it is compared', ['/c/h/.claude/projects/D--v-vault/memory/a.md', 'C:/h/.claude/projects/D--v-vault/foo/../memory/a.md', 'C:/h/.claude/projects/D--v-vault//memory/a.md'].map(p => H.memoryWrite('Write', { file_path: p }, mem)).join(), 'true,true,true');
+  const notify = JSON.stringify({ type: 'attachment', origin: { kind: 'task-notification' }, attachment: { type: 'queued_command', prompt: '<task-notification>done</task-notification>', origin: { kind: 'task-notification' } } });
+  eq('D111: a background notification is not the owner\'s answer', H.memoryApproved([human('/vault-handoff'), said(list), notify].join('\n')), false);
+  eq('D111: a notification after his pick does not cancel it', H.memoryApproved([human('/vault-handoff'), said(list), human('1'), notify].join('\n')), true);
+  eq('D111: a slash command after the list is not an answer', H.memoryApproved([said(list), human('<command-message>vault-handoff</command-message>\n<command-name>/vault-handoff</command-name>')].join('\n')), false);
+  eq('D111: a decline in any words approves nothing', ['nope', 'not now', 'Nah, leave memory alone', 'neither'].map(x => H.memoryApproved([said(list), human(x)].join('\n'))).join(), 'false,false,false,false');
+  eq('D111: a pick that starts with no or skip still approves', ['No, skip 2 but do 1 and 3', 'skip 2, do the rest', 'all of them'].map(x => H.memoryApproved([said(list), human(x)].join('\n'))).join(), 'true,true,true');
+  const { execFileSync } = require('child_process');
+  const os = require('os');
+  const gx = fs.mkdtempSync(path.join(os.tmpdir(), 'memguard-'));
+  const tr = path.join(gx, 't.jsonl');
+  const memNote = path.join(require('./lib/memory').memoryDir(path.resolve(__dirname, '..')), 'x.md');
+  const guard = transcript => { fs.writeFileSync(tr, transcript); return execFileSync(process.execPath, [path.join(__dirname, 'hooks', 'pre-memory-guard.js')], { input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: memNote }, transcript_path: tr }), encoding: 'utf8' }); };
+  eq('D111: the hook refuses an unapproved memory change', /"permissionDecision":"deny"/.test(guard([human('fix the build')].join('\n'))), true);
+  eq('D111: the hook lets an approved one through', guard([said(list), human('1')].join('\n')), '');
+  const pre = (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude', 'settings.json'), 'utf8')).hooks || {}).PreToolUse || [];
+  eq('D111: the memory guard is registered for writes and shell commands', pre.some(g => /Write/.test(g.matcher) && /Bash/.test(g.matcher) && (g.hooks || []).some(x => (x.args || []).join(' ').includes('pre-memory-guard.js'))), true);
+  const handoff = fs.readFileSync(path.join(__dirname, '..', '.claude', 'skills', 'vault-handoff', 'SKILL.md'), 'utf8');
+  eq('D111: the handoff asks the exact question the guard waits for, after the review tool', handoff.includes('Which memory changes should I make?') && handoff.includes('tools/memory-review.js'), true);
+}
+eq('D111: Codex gets no generated memory guard', JSON.stringify(JSON.parse(require('./lib/agents').renderHooks(JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Bash', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/pre-memory-guard.js'] }] }, { matcher: 'Bash', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/pre-bash-guard.js'] }] }] } }))).hooks.PreToolUse.map(e => e.hooks[0].command)).includes('pre-memory-guard'), false);
 console.log(`selftest: ${pass} passed, ${fails.length} failed`);
 if (fails.length) {
   for (const f of fails) console.log('  FAIL  ' + f);

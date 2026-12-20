@@ -309,7 +309,11 @@ const TAG_SYNONYMS = {
 // grouped topic is listed here: { 'acme-project': 'work/acme' }.
 const TOPIC_PARENTS = {};
 
+// D111: two memory notes whose summaries share this share of words are listed as near-duplicates.
+const MEMORY_NEAR_DUPLICATE = 0.8;
+
 module.exports = {
+  MEMORY_NEAR_DUPLICATE,
   TOPIC_PARENTS,
   OWNER, GRAPH,
   MAX_BULLETS, MAX_CARD_BYTES, NEAR_CAP_MARGIN, BODY_CAPS, MIN_BULLETS, COST_TARGET_MIN_X, BASELINE_BYTES,

@@ -151,4 +151,73 @@ function pullMessage(plan, ctx = {}, outcome = {}) {
   }
 }
 
-module.exports = { executedBackticks, bashProblems, maskedCheck, mdProblems, staleIndex, editedFiles, pullOnSource, pickRemote, pullPlan, pullMessage };
+// D111 (vault D102): the agent changes global memory only after the owner answers the numbered
+// memory list in chat. No pop-up: a change is refused unless his latest chat
+// message replies to that list. Reading memory is never refused.
+const MEMORY_QUESTION = 'Which memory changes should I make?';
+const slashPath = p => String(p || '').replace(/\\/g, '/').replace(/^\/([a-z])\//i, '$1:/');
+const canonical = p => path.posix.normalize(slashPath(p)).replace(/\/+$/, '').toLowerCase();
+// Commands that only read what they name; cp and Copy-Item read unless memory is their target.
+const READ_ONLY = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'rg', 'wc', 'find', 'stat', 'diff', 'sed', 'awk', 'sort', 'uniq', 'cut', 'echo', 'printf', 'test', 'cd', 'pwd', 'file', 'less', 'more', 'get-content', 'get-childitem', 'select-string', 'type', 'dir', 'gc', 'gci', 'sls']);
+const COPIERS = new Set(['cp', 'copy', 'copy-item', 'robocopy', 'xcopy']);
+const words = seg => (seg.match(/"[^"]*"|'[^']*'|\S+/g) || []).map(w => w.replace(/^["']|["']$/g, ''));
+
+/** True when a tool call would change a file in the memory folder `memDir`. */
+function memoryWrite(tool, input, memDir) {
+  const dir = canonical(memDir);
+  if (!dir) return false;
+  if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(tool)) {
+    const p = input.file_path || input.notebook_path;
+    return !!p && (canonical(p) + '/').startsWith(dir + '/');
+  }
+  if (tool !== 'Bash' && tool !== 'PowerShell') return false;
+  const cmd = String(input.command || '');
+  const project = path.posix.basename(path.posix.dirname(dir));
+  if (!new RegExp(project.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(cmd)) return false;
+  const inMemory = s => /(^|[\\/'"\s])memory([\\/'"\s]|$)/i.test(s);
+  for (const seg of cmd.split(/&&|\|\||;|\||\n/)) {
+    const clean = seg.replace(/2>&1|\d?>\s*\/dev\/null|\d?>\s*\$null/g, ' ');
+    for (const m of clean.matchAll(/>>?\s*("[^"]*"|'[^']*'|\S+)/g)) if (inMemory(m[1])) return true;
+    const w = words(clean.replace(/>>?\s*("[^"]*"|'[^']*'|\S+)/g, ' ')).filter(x => !/^\w+=/.test(x));
+    if (!w.length || !inMemory(seg)) continue;
+    const cmd0 = w[0].toLowerCase();
+    if (COPIERS.has(cmd0)) { if (inMemory(w[w.length - 1])) return true; continue; }
+    if (cmd0 === 'sed' && w.some(x => /^-i/.test(x))) return true;
+    if (cmd0 === 'find' && w.some(x => /^-(delete|exec)/.test(x))) return true;
+    if (READ_ONLY.has(cmd0) || (cmd0 === 'node' && /tools[\\/]memory-review\.js/.test(seg))) continue;
+    return true;
+  }
+  return false;
+}
+
+const notification = j => /task-notification/.test(JSON.stringify([j.origin, j.attachment && j.attachment.origin])) || /^\s*<task-notification>/.test(String(j.attachment && j.attachment.prompt || ''));
+/** The text of a message the owner typed, or null for any other row. */
+function humanText(j) {
+  if (j.type === 'attachment' && j.attachment && j.attachment.type === 'queued_command') return notification(j) ? null : String(j.attachment.prompt || '');
+  if (j.type !== 'user' || j.isMeta || !j.origin || j.origin.kind !== 'human') return null;
+  const c = j.message && j.message.content;
+  return typeof c === 'string' ? c : Array.isArray(c) ? c.filter(x => x.type === 'text').map(x => x.text).join('\n') : '';
+}
+const assistantText = j => j.type === 'assistant' && j.message && Array.isArray(j.message.content)
+  ? j.message.content.filter(x => x.type === 'text').map(x => x.text).join('\n') : '';
+// An answer picks items when it names a number, "all", "the rest", "yes" or "go ahead".
+const PICKS = /\d|\b(all|every(thing)?|the rest|yes|go ahead|do it|do them)\b/i;
+
+/** True when the owner's latest typed message answers the memory list and picks something. */
+function memoryApproved(transcript) {
+  const rows = [];
+  for (const line of String(transcript).split('\n')) { if (!line.trim()) continue; try { rows.push(JSON.parse(line)); } catch { /* a partial line */ } }
+  let last = -1;
+  for (let i = rows.length - 1; i >= 0; i--) if (humanText(rows[i]) !== null) { last = i; break; }
+  if (last < 0) return false;
+  const answer = humanText(rows[last]);
+  if (/<command-name>/.test(answer)) return false;
+  if (!PICKS.test(answer.replace(/<!--[\s\S]*?-->/g, '').replace(/^>.*$/gm, ''))) return false;
+  for (let i = last - 1; i >= 0; i--) {
+    if (humanText(rows[i]) !== null) return false;
+    if (assistantText(rows[i]).includes(MEMORY_QUESTION)) return true;
+  }
+  return false;
+}
+
+module.exports = { executedBackticks, bashProblems, maskedCheck, mdProblems, staleIndex, editedFiles, pullOnSource, pickRemote, pullPlan, pullMessage, memoryWrite, memoryApproved, MEMORY_QUESTION };
