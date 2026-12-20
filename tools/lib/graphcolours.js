@@ -54,7 +54,10 @@ function colourFolders(vaultAbs, cfg) {
       const r = rel ? `${rel}/${e.name}` : e.name, p = path.join(abs, e.name);
       if (!rel && cfg.exempt.includes(e.name)) continue;
       if (!rel && cfg.perChild.includes(e.name)) {
-        for (const t of fs.readdirSync(p, { withFileTypes: true })) if (t.isDirectory() && !t.name.startsWith('.') && hasNote(path.join(p, t.name), true)) out.push(`${r}/${t.name}`);
+        // A grouping folder (D109) gets no colour; each topic inside it gets its own.
+        const groups = new Set(require('./vault').groupFolders());
+        const each = (dir, dr) => { for (const t of fs.readdirSync(dir, { withFileTypes: true })) if (t.isDirectory() && !t.name.startsWith('.') && hasNote(path.join(dir, t.name), true)) { const tr = `${dr}/${t.name}`; if (groups.has(tr)) each(path.join(dir, t.name), tr); else out.push(tr); } };
+        each(p, r);
         continue;
       }
       if (!rel && cfg.wholeTree.includes(e.name)) { if (hasNote(p, true)) out.push(r); continue; }

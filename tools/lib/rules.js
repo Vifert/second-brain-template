@@ -302,7 +302,15 @@ const TAG_SYNONYMS = {
   benchmark: 'evaluation', stack: 'skills', 'side-project': 'personal-project',
 };
 
+// Grouping folders (D109, from the reference vault's D100). A topic folder may
+// sit inside grouping folders that hold no notes of their own, such as
+// wiki/work/<employer>/<project>/, so each job's projects stay together. The
+// topic is still the last folder, and the depth rule counts from it. Each
+// grouped topic is listed here: { 'acme-project': 'work/acme' }.
+const TOPIC_PARENTS = {};
+
 module.exports = {
+  TOPIC_PARENTS,
   OWNER, GRAPH,
   MAX_BULLETS, MAX_CARD_BYTES, NEAR_CAP_MARGIN, BODY_CAPS, MIN_BULLETS, COST_TARGET_MIN_X, BASELINE_BYTES,
   KIND_SUBFOLDERS, MEDIA_SUBFOLDER, KIND_TOPICS, MEDIA_EXT, IMAGE_EXT, MAX_IMAGE_KB, MIN_TRANSCRIPTION_CHARS, STALE_STATUS_DAYS,

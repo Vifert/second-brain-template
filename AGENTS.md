@@ -3,7 +3,7 @@
 > **Second-brain architecture and workflow designed and built by Vifert.**
 > The capped answer surface over an uncapped body, the five-file index layer
 > and the query ladder, the kind tiers, the compile and verification protocol,
-> the defect discipline with its one hundred and five mechanically guarded defects,
+> the defect discipline with its one hundred and ten mechanically guarded defects,
 > the tooling that enforces it, the drawing and NotebookLM workflows, and every
 > rule in this manual are his work, shared so this vault could start where his
 > left off.
@@ -349,15 +349,15 @@ same numbers, and `selftest.js` fails if a tool re-declares them.
 
 - Private repo `{{GITHUB_REPO}}`, branch `main`, remote
   `origin`. Use the **git CLI**, not MCP push tools.
+- **Pull once at session start** (D110, tooling.md § Hooks).
 - **Commit at the end of any session that changed the vault**, not per file.
 - **Never commit a stale index.** Run `node tools/build-index.js` and confirm it
   validates clean before committing. If tooling changed, run `node tools/selftest.js` too.
 - Commit message: subject in vault terms, body with the counts that changed —
   nodes, sections, edges.
 - Push after committing unless I say otherwise.
-- **Drawings go to excalidraw.com as share links only when I ask for one.** A
-  link carries the encrypted drawing and anyone holding it can view it: give it
-  to me, never write it into a note or a commit.
+- **Drawings go to excalidraw.com as share links only when I ask for one**;
+  a link stays out of notes and commits (`vault-excalidraw` skill).
 - **The repo is private** — it can hold work, client and family material. Keep it private.
   Never mirror to a public repo, gist or Artifact without me saying so.
 

@@ -62,6 +62,44 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
 
+### 1.4.0 — a pull at session start, grouping folders, two audit checks (recommended)
+
+1.4.0 brings five changes from Vifert's vault (D106–D110):
+
+- **Pull at session start (D110).** In Claude Code a session-start hook pulls
+  once when the vault has a remote, on any host, and says nothing when it has
+  none, so it starts working the day you put the vault online. It only
+  fast-forwards, then rebuilds the index; anything else (both sides changed, an
+  update your local edits block, an unreachable remote) is one "Vault sync"
+  line and no change. It never pushes. Other agents follow the same steps by
+  hand: `AGENTS.md` § Version Control points them to `.claude/rules/tooling.md`
+  § Hooks. Codex gets no generated copy of this hook.
+- **Grouping folders (D109).** A topic can sit inside folders that hold no notes,
+  such as `wiki/work/<employer>/<project>/`, so each job's projects stay
+  together. Nothing changes until you list a topic in `TOPIC_PARENTS`.
+- **Two audit checks.** A log's "he" or "she" beside people whose pronouns are
+  all stated is read as yours, not flagged (D107); a closed item whose summary
+  still says "next milestone" or "production target" is listed (D108).
+- **A rule (D106):** when your project, role or manager changes, every note that
+  told the old one as current is put in the past and fenced.
+
+A vault set up from an earlier 1.x keeps working as it is. To take them, ask
+your agent to do these steps, or do them yourself:
+
+1. Save a copy of your `tools/`, take the new one, then carry your own
+   settings across as in 1.1 step 1, plus your
+   `tools/people-without-nodes.json`.
+2. Take the new `.claude/settings.json` entry for `SessionStart` (merge it
+   into yours if you changed the file), `.claude/rules/wiki-writing.md`,
+   `.claude/rules/tooling.md` and the § Version Control bullet of
+   `AGENTS.md`, keeping any lines you added, then run
+   `node tools/agents-sync.js`.
+3. To group projects, move each topic folder, for example
+   `wiki/acme-project/` to `wiki/work/acme/acme-project/`, list it in
+   `TOPIC_PARENTS` in `tools/lib/rules.js` (`'acme-project': 'work/acme'`),
+   and point its graph colour group at the new path.
+4. `node tools/selftest.js` and `node tools/build-index.js`, both clean.
+
 ### 1.3.1 — eight fixes from the reference vault (recommended)
 
 1.3.1 brings eight fixes from Vifert's vault (D98–D105): the builder warns

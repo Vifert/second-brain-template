@@ -242,6 +242,10 @@ for (const n of parsedNodes) {
   const log = V.parseStatusLog(n.lines, n.secs);
   if (!log || !log.length) continue;
   owners++;
+  if (R.CLOSED_STATUSES.includes(String(n.fm.status || ''))) {
+    const said = [n.fm.summary || '', ...V.takeaways(n.lines, n.kt).bullets.filter(b => !/^\*\*Status\b/.test(b))].flatMap(V.futureAfterClose);
+    if (said.length) watch.push(`closed status, but the summary or a takeaway still speaks of the future — rewrite it as done (D108): ${n.rel} ("${[...new Set(said)].join('", "')}")`);
+  }
   if (!R.OPEN_STATUSES.includes(String(n.fm.status || ''))) continue;
   openCount++;
   const last = log[log.length - 1].date;
@@ -275,7 +279,7 @@ for (const abs of scan) {
     // with the paragraph so far, since sentences wrap (D100).
     if (!line.trim()) { paragraph = ''; return; }
     if (/^\s*(?:[-*+]\s|\d+\.\s|#|\|)/.test(line)) paragraph = ''; // each bullet, heading or row stands alone
-    const hits = V.pronounSuspects(line, persons, ownSlug, V.ownerOf(), paragraph);
+    const hits = V.pronounSuspects(line, persons, ownSlug, V.ownerOf(), paragraph, { ownerNarrated: !!parsed && parsed.fm.kind === 'log' }); // D107
     paragraph += `\n${line}`;
     for (const slug of hits) {
       const p = persons.find(x => x.slug === slug);

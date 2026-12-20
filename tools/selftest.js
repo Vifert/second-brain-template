@@ -1052,6 +1052,120 @@ eq('D03: a clean file passes', H.mdProblems('# ok\n\ntext\n').length, 0);
   eq('D105: the shorter alias alone still needs its link', W.unlinkedPeople([priyaShah, priyaRao, hub('[[priya-rao|Priya Rao]] met Priya.')], R.OWNER.slug).map(h => h.slug).join(), 'priya-shah');
 }
 
+// D110: pull once at session start, only when the vault has a remote (vault D101).
+eq('D110: a vault with no remote is left alone', H.pullPlan({ url: '', fetched: false, ahead: 0, behind: 0 }).action, 'silent');
+eq('D110: a remote that cannot be reached is reported', H.pullPlan({ url: 'https://gitlab.com/o/v.git', fetched: false, ahead: 0, behind: 0 }).action, 'offline');
+eq('D110: a vault level with its remote is left alone', H.pullPlan({ url: 'https://github.com/o/v.git', fetched: true, ahead: 0, behind: 0 }).action, 'silent');
+eq('D110: new snapshots only on the remote are pulled', H.pullPlan({ url: 'https://bitbucket.org/o/v.git', fetched: true, ahead: 0, behind: 3 }).action, 'pull');
+eq('D110: new snapshots on both sides are reported, not merged', H.pullPlan({ url: 'https://github.com/o/v.git', fetched: true, ahead: 2, behind: 3 }).action, 'diverged');
+eq('D110: snapshots only on this copy get a reminder, never a push', H.pullPlan({ url: 'https://github.com/o/v.git', fetched: true, ahead: 2, behind: 0 }).action, 'ahead');
+eq('D110: only a session start pulls, not a resume, a clear or a compact', ['startup', undefined, 'resume', 'clear', 'compact'].map(H.pullOnSource).join(), 'true,true,false,false,false');
+eq('D110: the branch upstream names the remote, even with a slash in its name', JSON.stringify(H.pickRemote({ branch: 'main', branchRemote: 'me/github', branchMerge: 'refs/heads/main', remotes: ['me/github', 'origin'] })), '{"remote":"me/github","ref":"me/github/main"}');
+eq('D110: a local upstream falls back to origin', JSON.stringify(H.pickRemote({ branch: 'main', branchRemote: '.', branchMerge: 'refs/heads/dev', remotes: ['origin'] })), '{"remote":"origin","ref":"origin/main"}');
+eq('D110: a single remote not called origin is used', JSON.stringify(H.pickRemote({ branch: 'main', remotes: ['backup'] })), '{"remote":"backup","ref":"backup/main"}');
+eq('D110: several remotes and no upstream is ambiguous', H.pickRemote({ branch: 'main', remotes: ['a', 'b'] }).reason, 'ambiguous');
+eq('D110: a detached HEAD with a remote is reported', H.pullPlan({ url: 'u', detached: true }).action, 'detached');
+eq('D110: a branch the remote does not have yet is reported, not called unreachable', H.pullPlan({ url: 'u', fetched: true, refExists: false }).action, 'unpublished');
+eq('D110: a failed comparison is reported, not silent', H.pullPlan({ url: 'u', fetched: true, refExists: true, compared: false }).action, 'compare-failed');
+eq('D110: a refused fast-forward quotes git, not a guess', H.pullMessage({ action: 'pull' }, { remote: 'origin', behind: 1 }, { merged: false, why: "fatal: Unable to create '.git/index.lock': File exists." }), "Vault sync (D110): origin has 1 new snapshot, but git refused the fast-forward (fatal: Unable to create '.git/index.lock': File exists.). Nothing changed: sort it out before the first change.");
+eq('D110: a pull reports what it brought in', H.pullMessage({ action: 'pull' }, { remote: 'origin', behind: 2 }, { merged: true, rebuilt: true }), 'Vault sync (D110): pulled 2 new snapshots from origin at session start, and rebuilt the index.');
+eq('D110: local snapshots get a reminder line', H.pullMessage({ action: 'ahead' }, { remote: 'origin', ahead: 1 }), 'Vault sync (D110): 1 snapshot here is not on origin yet. Nothing was pushed.');
+// D110 scenarios: a real hook run on throwaway repos.
+{
+  const os = require('os');
+  const { execFileSync } = require('child_process');
+  const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const hookOut = (cwd, source) => execFileSync(process.execPath, [path.join(__dirname, 'hooks', 'session-start-pull.js'), cwd], { encoding: 'utf8', input: source ? JSON.stringify({ hook_event_name: 'SessionStart', source }) : '', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  const sx = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
+  const vault = path.join(sx, 'vault');
+  fs.mkdirSync(vault); git(vault, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(vault, 'a.md'), 'one\n'); git(vault, 'add', '-A'); git(vault, 'commit', '-q', '-m', 'one');
+  eq('D110: the hook says nothing in a vault with no remote', hookOut(vault), '');
+  // The vault is put online later: a remote is added, and another copy pushes a change.
+  const bare = path.join(sx, 'remote.git');
+  git(sx, 'init', '-q', '--bare', '-b', 'main', bare);
+  git(vault, 'remote', 'add', 'origin', bare); git(vault, 'push', '-q', 'origin', 'main');
+  const other = path.join(sx, 'other'); git(sx, 'clone', '-q', bare, other);
+  fs.writeFileSync(path.join(other, 'b.md'), 'two\n'); git(other, 'add', '-A'); git(other, 'commit', '-q', '-m', 'two'); git(other, 'push', '-q', 'origin', 'main');
+  const before1 = git(vault, 'rev-parse', 'HEAD');
+  hookOut(vault, 'resume');
+  eq('D110: a resumed session does not pull', git(vault, 'rev-parse', 'HEAD'), before1);
+  eq('D110: a remote added later is pulled from at session start', hookOut(vault, 'startup'), 'Vault sync (D110): pulled 1 new snapshot from origin at session start.');
+  eq('D110: a remote added later is pulled from, fast-forward', git(vault, 'rev-parse', 'HEAD'), git(other, 'rev-parse', 'HEAD'));
+  // Both sides move on: report, change nothing.
+  fs.writeFileSync(path.join(vault, 'c.md'), 'mine\n'); git(vault, 'add', '-A'); git(vault, 'commit', '-q', '-m', 'mine');
+  fs.writeFileSync(path.join(other, 'd.md'), 'theirs\n'); git(other, 'add', '-A'); git(other, 'commit', '-q', '-m', 'theirs'); git(other, 'push', '-q', 'origin', 'main');
+  const mine = git(vault, 'rev-parse', 'HEAD');
+  eq('D110: diverged history is reported', hookOut(vault), 'Vault sync (D110): this copy has 1 snapshot not on origin, and origin has 1 snapshot not here. Nothing changed: rebase onto origin/main before the first change.');
+  eq('D110: diverged history is left as it was', git(vault, 'rev-parse', 'HEAD'), mine);
+  // A remote that cannot be reached: reported, nothing changed.
+  git(vault, 'remote', 'set-url', 'origin', path.join(sx, 'missing.git'));
+  eq('D110: an unreachable remote is reported', hookOut(vault), 'Vault sync (D110): could not reach origin, so nothing was pulled. Pull before the first change if the network comes back.');
+  // An unsaved edit to a file the remote also changed: git refuses, the hook reports it.
+  const v2 = path.join(sx, 'vault2'); git(sx, 'clone', '-q', bare, v2);
+  const o2 = path.join(sx, 'other2'); git(sx, 'clone', '-q', bare, o2);
+  fs.writeFileSync(path.join(o2, 'a.md'), 'changed online\n'); git(o2, 'add', '-A'); git(o2, 'commit', '-q', '-m', 'edit a'); git(o2, 'push', '-q', 'origin', 'main');
+  fs.writeFileSync(path.join(v2, 'a.md'), 'unsaved here\n');
+  const before2 = git(v2, 'rev-parse', 'HEAD');
+  eq('D110: an update that unsaved edits block is reported with git\'s reason', /^Vault sync \(D110\): origin has 1 new snapshot, but git refused the fast-forward \(error: Your local changes to the following files would be overwritten by merge: a\.md\)\. Nothing changed/.test(hookOut(v2)), true);
+  eq('D110: the blocked update leaves the snapshot and the edit alone', git(v2, 'rev-parse', 'HEAD') === before2 && fs.readFileSync(path.join(v2, 'a.md'), 'utf8') === 'unsaved here\n', true);
+  const ss = (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.claude', 'settings.json'), 'utf8')).hooks || {}).SessionStart || [];
+  eq('D110: the session-start hook is registered', ss.some(g => (g.hooks || []).some(x => (x.args || []).join(' ').includes('session-start-pull.js'))), true);
+  eq('D110: the hook is registered for session start only', ss.every(g => g.matcher === 'startup'), true);
+}
+eq('D110: Codex gets no generated session-start hook; AGENTS.md carries the rule', Object.keys(JSON.parse(require('./lib/agents').renderHooks(JSON.stringify({ hooks: { SessionStart: [{ matcher: 'startup', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/session-start-pull.js'] }] }], Stop: [{ hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/stop-rebuild.js'] }] }] } }))).hooks).join(), 'Stop');
+// D109 (vault D100): grouping folders above a topic. The template starts with none,
+// so each test adds a parent for one topic and takes it away again.
+{
+  const os = require('os');
+  const withParent = (topic, parent, fn) => { R.TOPIC_PARENTS[topic] = parent; try { return fn(); } finally { delete R.TOPIC_PARENTS[topic]; } };
+  eq('D109: the template starts with no grouping folders', JSON.stringify(R.TOPIC_PARENTS), '{}');
+  eq('D109: a topic inside grouping folders reads as wiki/<topic>/<sub>/<file>', withParent('acme-project', 'work/acme', () => V.topicParts('wiki/work/acme/acme-project/decisions/pick-a-db.md').join('/')), 'wiki/acme-project/decisions/pick-a-db.md');
+  eq('D109: a topic straight under wiki/ is unchanged', withParent('acme-project', 'work/acme', () => V.topicParts('wiki/journal/journal-2026-03.md').join('/')), 'wiki/journal/journal-2026-03.md');
+  eq('D109: a grouped topic resolves to its folder', withParent('acme-project', 'work/acme', () => V.topicDir('acme-project')), 'wiki/work/acme/acme-project');
+  eq('D109: every prefix of a parent is a grouping folder', withParent('acme-project', 'work/acme', () => V.groupFolders().join(',')), 'wiki/work,wiki/work/acme');
+  const gv = fs.mkdtempSync(path.join(os.tmpdir(), 'groups-'));
+  for (const d of ['wiki/work/acme/acme-project', 'wiki/journal']) fs.mkdirSync(path.join(gv, d), { recursive: true });
+  fs.writeFileSync(path.join(gv, 'wiki/work/acme/acme-project/plan.md'), 'x\n');
+  fs.writeFileSync(path.join(gv, 'wiki/journal/journal-2026-03.md'), 'x\n');
+  eq('D109: a grouping folder gets no graph colour, its topics do', withParent('acme-project', 'work/acme', () => require('./lib/graphcolours').colourFolders(gv, R.GRAPH).join(',')), 'wiki/journal,wiki/work/acme/acme-project');
+}
+// D107 (vault D98): a log narrates the owner in the third person, so a pronoun
+// beside people whose pronouns are all stated is the owner's, not a guess.
+{
+  const person = (slug, name, pronouns) => ({ slug, names: [new RegExp('\\b' + name + '\\b')], pronouns });
+  const priya = person('priya-shah', 'Priya', 'she/her'), sam = person('sam-lee', 'Sam', 'he/him'), alex = person('alex-kim', 'Alex', '');
+  const heOwner = { re: /\bRobin\b/, pronouns: 'he/him' }, sheOwner = { re: /\bRobin\b/, pronouns: 'she/her' }, noOwner = { re: /\bRobin\b/, pronouns: '' };
+  const log = { ownerNarrated: true };
+  eq('D107: in a log, he beside people with stated pronouns is the owner\'s', V.pronounSuspects('Met Priya about the plan; he took notes.', [priya], '', heOwner, '', log).join(), '');
+  eq('D107: outside a log the same line is still reviewed', V.pronounSuspects('Met Priya about the plan; he took notes.', [priya], '', heOwner, '').join(), 'priya-shah');
+  eq('D107: in a log, a line naming someone with no stated pronouns is still reviewed', V.pronounSuspects('Met Alex about the plan; he took notes.', [alex], '', heOwner, '', log).join(), 'alex-kim');
+  eq('D107: in a log, she for a he/him person is still reviewed', V.pronounSuspects('Met Sam about the plan; she took notes.', [sam], '', heOwner, '', log).join(), 'sam-lee');
+  eq('D107: a she/her owner narrated in a log is not a guess either', V.pronounSuspects('Met Sam about the plan; she took notes.', [sam], '', sheOwner, '', log).join(), '');
+  eq('D107: with no owner pronouns stated, a log line is still reviewed', V.pronounSuspects('Met Priya about the plan; he took notes.', [priya], '', noOwner, '', log).join(), 'priya-shah');
+  const src = fs.readFileSync(path.join(__dirname, 'audit.js'), 'utf8');
+  ok('D107: the audit tells the pronoun check when a node is a log', /pronounSuspects\(.*ownerNarrated/.test(src), 'pass { ownerNarrated } from audit.js');
+}
+// D108 (vault D99): a closed owner's sentences written before the close.
+eq('D108: future wording on a closed item is found', V.futureAfterClose('The next migration milestone is the cutover. The production target is 3 March.').join('|'), 'The next migration milestone|production target');
+eq('D108: the same item told as done is clean', V.futureAfterClose('The cutover was the milestone after testing; the release went out on 3 March.').length, 0);
+ok('D108: the audit checks closed owners for future wording', /futureAfterClose/.test(fs.readFileSync(path.join(__dirname, 'audit.js'), 'utf8')), 'call V.futureAfterClose on closed owners in audit.js');
+// D110: an owner's core.sshCommand is kept, with BatchMode added, not replaced.
+{
+  const os = require('os');
+  const { execFileSync } = require('child_process');
+  const sx = fs.mkdtempSync(path.join(os.tmpdir(), 'pullssh-'));
+  const v = path.join(sx, 'v'), log = path.join(sx, 'ssh.log'), stub = path.join(sx, 'stub.js');
+  fs.writeFileSync(stub, "require('fs').appendFileSync(process.env.SSH_LOG, process.argv.slice(2).join(' ') + '\\n'); process.exit(255);\n");
+  const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: v, stdio: ['ignore', 'pipe', 'pipe'] });
+  fs.mkdirSync(v); g('init', '-q', '-b', 'main'); g('commit', '-q', '--allow-empty', '-m', 'x');
+  g('remote', 'add', 'origin', 'ssh://git@127.0.0.1:1/x.git');
+  g('config', 'core.sshCommand', `"${process.execPath.replace(/\\\\/g, '/')}" "${stub.replace(/\\\\/g, '/')}"`);
+  const env = { ...process.env, SSH_LOG: log }; delete env.GIT_SSH_COMMAND; delete env.GIT_SSH;
+  execFileSync(process.execPath, [path.join(__dirname, 'hooks', 'session-start-pull.js'), v], { env, input: '', stdio: ['pipe', 'pipe', 'pipe'] });
+  const said = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  eq('D110: the owner\'s core.sshCommand runs, with BatchMode added', /^-o BatchMode=yes /.test(said), true);
+}
 console.log(`selftest: ${pass} passed, ${fails.length} failed`);
 if (fails.length) {
   for (const f of fails) console.log('  FAIL  ' + f);
