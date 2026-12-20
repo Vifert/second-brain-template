@@ -102,4 +102,53 @@ function editedFiles(input) {
   return [...new Set(out)];
 }
 
-module.exports = { executedBackticks, bashProblems, maskedCheck, mdProblems, staleIndex, editedFiles };
+// D110 (vault D101): pull once when a session starts, if the vault has a remote on any host.
+
+/** A session start pulls; a resume, a /clear or a compact does not. No source is a run by hand. */
+function pullOnSource(source) {
+  return source === undefined || source === 'startup';
+}
+
+/** The remote and remote-tracking ref to pull from: the branch's upstream, else origin, else the only remote. */
+function pickRemote({ branch, branchRemote, branchMerge, remotes = [] }) {
+  if (branchRemote && branchRemote !== '.' && remotes.includes(branchRemote) && branchMerge) {
+    return { remote: branchRemote, ref: `${branchRemote}/${branchMerge.replace(/^refs\/heads\//, '')}` };
+  }
+  const remote = remotes.includes('origin') ? 'origin' : remotes.length === 1 ? remotes[0] : null;
+  if (remote) return { remote, ref: `${remote}/${branch}` };
+  return { reason: remotes.length ? 'ambiguous' : 'none' };
+}
+
+function pullPlan(s) {
+  if (!s.url) return { action: 'silent' };
+  if (s.detached) return { action: 'detached' };
+  if (!s.fetched) return { action: 'offline' };
+  if (s.refExists === false) return { action: 'unpublished' };
+  if (s.compared === false) return { action: 'compare-failed' };
+  if (!s.ahead && !s.behind) return { action: 'silent' };
+  if (!s.ahead) return { action: 'pull' };
+  if (s.behind) return { action: 'diverged' };
+  return { action: 'ahead' };
+}
+
+/** The one line the session-start hook prints for a plan, or '' (D110). */
+function pullMessage(plan, ctx = {}, outcome = {}) {
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const where = ctx.remote || 'the remote';
+  const say = text => `Vault sync (D110): ${text}`;
+  switch (plan.action) {
+    case 'pull': return outcome.merged
+      ? say(`pulled ${n(ctx.behind, 'new snapshot')} from ${where} at session start${outcome.rebuilt ? ', and rebuilt the index' : outcome.rebuilt === false ? ', but the index rebuild reported problems: run node tools/build-index.js' : ''}.`)
+      : say(`${where} has ${n(ctx.behind, 'new snapshot')}, but git refused the fast-forward (${outcome.why || 'no reason given'}). Nothing changed: sort it out before the first change.`);
+    case 'diverged': return say(`this copy has ${n(ctx.ahead, 'snapshot')} not on ${where}, and ${where} has ${n(ctx.behind, 'snapshot')} not here. Nothing changed: rebase onto ${ctx.ref} before the first change.`);
+    case 'offline': return say(`could not reach ${where}, so nothing was pulled. Pull before the first change if the network comes back.`);
+    case 'ahead': return say(`${n(ctx.ahead, 'snapshot')} here ${ctx.ahead === 1 ? 'is' : 'are'} not on ${where} yet. Nothing was pushed.`);
+    case 'detached': return say('HEAD is detached (a rebase or checkout in progress?), so nothing was pulled. Pull once the branch is back.');
+    case 'unpublished': return say(`${where} has no ${ctx.ref} yet, so there is nothing to pull. Nothing was pushed.`);
+    case 'compare-failed': return say(`could not compare this copy with ${ctx.ref}, so nothing was pulled. Check it before the first change.`);
+    case 'ambiguous': return say('this branch has no upstream and the vault has several remotes, none called origin, so nothing was pulled. Set an upstream.');
+    default: return '';
+  }
+}
+
+module.exports = { executedBackticks, bashProblems, maskedCheck, mdProblems, staleIndex, editedFiles, pullOnSource, pickRemote, pullPlan, pullMessage };

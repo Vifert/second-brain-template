@@ -1,5 +1,8 @@
 {
   "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [ { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/session-start-pull.js"], "timeout": 90 } ] }
+    ],
     "Stop": [
       { "hooks": [ { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/stop-rebuild.js"] } ] }
     ],

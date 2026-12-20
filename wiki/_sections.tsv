@@ -59,8 +59,8 @@ wiki/tooling/vault-operations.md	Node Kinds And Their Budgets	35	46	kind | body 
 wiki/tooling/vault-operations.md	The Audit Routine	47	67	The audit covers index consistency, the alias probe, **must-route** terms that have to reach a specific node, spelling probes that must genuinely test
 wiki/tooling/vault-operations.md	Defect Discipline	68	89	Every defect is closed in four steps, in the same session: **fix** the instance; find the **root cause**; **prevent the class** — a mechanical guard f
 wiki/tooling/vault-operations.md	Environment	90	106	PDFs**: PyMuPDF (`import pymupdf`) for reading-order text, page renders,   figure crops and embedded images; pdfplumber and PyMuPDF for tables;   pdfm
-wiki/tooling/vault-operations.md	Where The Rules Live	107	140	`AGENTS.md` is an always-on core: every session and every subagent loads it — Claude Code through `CLAUDE.md`, which imports it whole — so its size is
-wiki/tooling/vault-operations.md	Related	141	150	[[vault-skills|Vault skills]] — `/vault-audit` and `/vault-deep-audit` run the audit; only the owner starts them. - [[second-brain-architecture|Second
+wiki/tooling/vault-operations.md	Where The Rules Live	107	142	`AGENTS.md` is an always-on core: every session and every subagent loads it — Claude Code through `CLAUDE.md`, which imports it whole — so its size is
+wiki/tooling/vault-operations.md	Related	143	152	[[vault-skills|Vault skills]] — `/vault-audit` and `/vault-deep-audit` run the audit; only the owner starts them. - [[second-brain-architecture|Second
 wiki/tooling/vault-skills.md	Key Takeaways	12	21	Compiling `raw/` and auditing the vault run only when the owner types the command** — `/vault-compile`, `/vault-audit` or `/vault-deep-audit` (D78, in
 wiki/tooling/vault-skills.md	The Skills	22	32	Skill | Who starts it | What it does | | --- | --- | --- | | `/vault-compile [path…]` | the owner only | Compiles what waits in `raw/`: provenance, ve
 wiki/tooling/vault-skills.md	What Is Gated	33	38	Gated**: compiling anything in `raw/` outside `raw/_compiled/`; running `node tools/audit.js`; any vault-wide health check. - **Not gated**: quick cap

@@ -6,7 +6,7 @@ topic: tooling
 kind: hub
 tags: [subject/operations, subject/retrieval, tech/git, subject/audit, subject/workflow]
 created: 2026-09-09
-updated: 2026-09-24
+updated: 2026-12-21
 ---
 
 ## Key Takeaways
@@ -129,7 +129,9 @@ into `/vault-compile`.
 **Hooks** in `.claude/settings.json` enforce four traps — bash that would
 execute backticks (D13), CRLF line endings (D76), control bytes from a typed
 `\u` escape (D03), and a check piped into `tail` and chained with `&&` (D101) — and a Stop hook rebuilds a stale index at the end of every
-turn.
+turn. A session-start hook pulls once when the vault has a remote, on any host,
+fast-forward only, and says nothing without one; anything it will not force is
+one "Vault sync" line. Other agents do the same by hand (D110).
 
 **Budgets warn; they never fail.** The build warns when `AGENTS.md` passes about
 6,000 tokens, or HANDOFF.md 3,000, and names the only remedy: move detail out,

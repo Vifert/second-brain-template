@@ -82,6 +82,9 @@ function renderHooks(settingsText, existingText = null) {
   const hooks = (settingsText != null && JSON.parse(settingsText).hooks) || {};
   const out = {};
   for (const [event, entries] of Object.entries(hooks)) {
+    // Codex's session-start event is unverified here, so the pull hook stays
+    // Claude Code's; every other agent follows the AGENTS.md rule (D110).
+    if (event === 'SessionStart') continue;
     out[event] = entries.map(e => {
       const entry = {};
       if (e.matcher) {

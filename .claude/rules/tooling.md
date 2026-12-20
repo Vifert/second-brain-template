@@ -35,6 +35,13 @@ bash that would execute backticks (D13), CRLF from Python's `write_text`
 (D76), control bytes from a `\u` escape typed into Write or Edit (D03), and a
 check piped into `tail` or `grep` and then chained with `&&`, where the pipe
 hides the check's failure (D101). Test a check's exit code, never a piped tail.
+A SessionStart hook pulls once when the vault has a remote, fast-forward only,
+and prints a "Vault sync" line for anything it will not force (D110); it is
+Claude Code's alone. Any other agent does the same by hand at the start of a
+session, not a resume: if `git remote` lists one, `git fetch`, `git merge
+--ff-only <remote>/<branch>`, then `node tools/build-index.js`; if history
+diverged, the fetch failed, the merge was refused or HEAD is detached, it tells
+the owner in one line and changes nothing, and it never pushes, rebases or forces.
 A Stop hook rebuilds a stale index at the end of every turn and keeps working
 until the build is clean (D87). A blocked command says why; fix the command,
 never the hook, unless the hook is wrong — then it is a defect. The same

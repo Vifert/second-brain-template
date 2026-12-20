@@ -46,6 +46,11 @@ costs ~3 extra tokens per row. The builder enforces all of this:
   name.
 - **Nothing deeper** than `wiki/<topic>/<sub>/<file>`. Hubs, details and people
   sit at their topic root; a `detail` stays beside its hub so the two sort together.
+- **Grouping folders** may sit between `wiki/` and a topic and hold no notes,
+  such as `wiki/work/<employer>/<project>/`. The depth rule counts from the
+  topic; each grouped topic is listed in `TOPIC_PARENTS` (`tools/lib/rules.js`),
+  and the build fails a note in a grouping folder or an unregistered folder
+  there (D109). A grouped topic's drawings stay in `Excalidraw/<topic>/`.
 - **Basenames are unique vault-wide.** Obsidian and the builder resolve
   `[[links]]` by basename, so moving a file breaks nothing and a duplicate name
   would. Hence log series carry a prefix: `journal-2026-09`, and `acme-2026-09`
@@ -224,6 +229,13 @@ single L1 lookup. **Never edit it by hand** — the builder overwrites it.
 - **Now is generated from the open Status Logs**, so the one card that answers
   "what's my status?" can never drift from its owners. In Vifert's vault one
   status fact was once restated in five places, and another in four.
+- **A change of project, role or manager is a correction everywhere the old
+  one was told as current** (D106). The owner's Status Log moves, but cards,
+  summaries and person nodes that said "is the team lead" or "current
+  manager" do not: sweep the vault for the present-tense wording, put it in
+  the past with its end date, and fence it in `tools/probes.json`. The same
+  goes for a closed owner's own sentences written before the close — "the next
+  milestone", "production target" — which the audit now lists (D108).
 - **Stable, predictable headings** so section ranges stay reliable.
 
 ## File Naming

@@ -108,7 +108,7 @@ function parseNode(abs) {
   // A node whose topic is not registered gets no topic _index.md and never
   // appears in _master-index.md — it silently falls out of navigation.
   if (fm.topic && !TOPICS[fm.topic]) problems.push(`UNREGISTERED TOPIC "${fm.topic}" — add it to TOPICS/LABELS in tools/build-index.js (D15): ${rel}`);
-  const parts = rel.split('/'); // wiki / topic / [sub] / file
+  const parts = V.topicParts(rel); // wiki / topic / [sub] / file, grouping folders removed (D109)
   const folder = parts[1];
   if (fm.topic && folder !== fm.topic) problems.push(`TOPIC/FOLDER MISMATCH (topic "${fm.topic}", folder "${folder}") (D15): ${rel}`);
   const kind = fm.kind || 'hub';
@@ -125,7 +125,7 @@ function parseNode(abs) {
     const home = R.KIND_TOPICS[folder];
     if (home && home !== kind) problems.push(`KIND/FOLDER MISMATCH: ${folder}/ holds kind ${home}, this is ${kind} (D32): ${rel}`);
     const want = Object.keys(R.KIND_SUBFOLDERS).find(s => R.KIND_SUBFOLDERS[s] === kind);
-    if (want && home !== kind) problems.push(`MISPLACED ${kind.toUpperCase()} — move to wiki/${folder}/${want}/ (D32): ${rel}`);
+    if (want && home !== kind) problems.push(`MISPLACED ${kind.toUpperCase()} — move to ${V.topicDir(folder)}/${want}/ (D32): ${rel}`);
   }
   if (kind === 'person' && folder !== 'people') problems.push(`PERSON OUTSIDE wiki/people/ — a person outlives a project (D32): ${rel}`);
   if (path.posix.basename(rel).includes('--')) problems.push(`"--" IN A NOTE NAME — reserved for media names (D32): ${rel}`);
@@ -400,7 +400,7 @@ for (const n of nodes) {
   if (byBase.has(b)) problems.push(`AMBIGUOUS BASENAME "${b}": ${byBase.get(b).rel} and ${n.rel} — basenames must be unique vault-wide (D32)`);
   byBase.set(b, n);
 }
-const idxTargets = new Set(Object.keys(TOPICS).map(t => `wiki/${t}/_index`));
+const idxTargets = new Set(Object.keys(TOPICS).map(t => `${V.topicDir(t)}/_index`));
 idxTargets.add('wiki/_master-index');
 // Anchors: the last #segment names a heading of any level; #^id is a block ref.
 const anchorOk = (t, anchor) => {
@@ -421,7 +421,7 @@ for (const n of nodes) {
       edges.push([n.rel, t.rel]);
       if (l.anchor && !anchorOk(t, l.anchor)) problems.push(`BROKEN ANCHOR [[${l.target}#${l.anchor}]] in ${n.rel} (D28)`);
     } else if (idxTargets.has(l.target)) edges.push([n.rel, `${l.target}.md`]);
-    else if (l.target === '_index') edges.push([n.rel, `wiki/${n.topic}/_index.md`]);
+    else if (l.target === '_index') edges.push([n.rel, `${V.topicDir(n.topic)}/_index.md`]);
     else if (l.target === '_master-index') edges.push([n.rel, 'wiki/_master-index.md']);
     else problems.push(`BROKEN LINK [[${l.target}]] in ${n.rel} (D04)`);
   }
@@ -435,7 +435,7 @@ let mediaBytes = 0;
 for (const abs of V.walk(WIKI, R.IMAGE_EXT.map(e => '.' + e))) {
   const rel = relOf(abs);
   const base = path.posix.basename(rel);
-  const parts = rel.split('/');
+  const parts = V.topicParts(rel);
   if (!R.MEDIA_EXT.includes(path.extname(abs).slice(1).toLowerCase())) problems.push(`MEDIA FORMAT NOT ALLOWED — PNG or JPEG only (D44): ${rel}`);
   if (parts.length !== 4 || parts[2] !== R.MEDIA_SUBFOLDER) problems.push(`MEDIA OUTSIDE A <topic>/${R.MEDIA_SUBFOLDER}/ FOLDER (D32): ${rel}`);
   const owner = V.mediaOwner(base);
@@ -626,7 +626,12 @@ for (const n of sorted) {
 }
 
 // --- topic _index.md ---
+// A topic folder that is missing fails the build here, before the index pages
+// below would create it again (D109).
+const missingTopics = new Set(Object.keys(TOPICS).filter(t => !fs.existsSync(path.join(VAULT, V.topicDir(t)))));
+for (const t of missingTopics) problems.push(`TOPIC FOLDER MISSING: ${V.topicDir(t)}/ — move the topic's folder there, or fix TOPIC_PARENTS (D15, D109)`);
 for (const [topic, desc] of Object.entries(TOPICS)) {
+  if (missingTopics.has(topic)) continue;
   const mine = sorted.filter(n => n.topic === topic);
   if (!mine.length) { warnings.push(`empty topic: ${topic}`); }
   const kinds = KIND_ORDER.filter(k => mine.some(n => n.kind === k));
@@ -643,12 +648,23 @@ for (const [topic, desc] of Object.entries(TOPICS)) {
     '## Key Takeaways', '', `- ${desc}`, `- Contains **${mine.length} nodes**${kinds.length > 1 ? ` — ${kinds.map(k => `${mine.filter(n => n.kind === k).length} ${k}`).join(', ')}` : ''}.`,
     '- Orientation only. To look something up, route on `wiki/_index.tsv`, then pull one card from `wiki/_cards.tsv`.',
     '', ...listing, '## Related', '', '- [[wiki/_master-index|Knowledge Base Index]] — all topics.', ''].join('\n');
-  writeGenerated(path.join(WIKI, topic, '_index.md'), render, /^updated: (\S+)/m);
+  writeGenerated(path.join(VAULT, V.topicDir(topic), '_index.md'), render, /^updated: (\S+)/m);
 }
 // A topic removed from TOPICS leaves its generated _index.md behind; flag it.
-for (const e of fs.readdirSync(WIKI, { withFileTypes: true })) {
-  if (e.isDirectory() && !TOPICS[e.name] && !e.name.startsWith('.')) problems.push(`FOLDER wiki/${e.name}/ IS NOT A REGISTERED TOPIC — register it or remove it (D15)`);
-}
+// A grouping folder (D109) holds only registered topics or further grouping folders.
+const topicDirs = new Set(Object.keys(TOPICS).map(t => V.topicDir(t)));
+const groupDirs = new Set(V.groupFolders());
+const checkFolder = rel => {
+  for (const e of fs.readdirSync(path.join(VAULT, rel), { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    const r = `${rel}/${e.name}`;
+    if (e.isDirectory()) {
+      if (groupDirs.has(r)) checkFolder(r);
+      else if (!topicDirs.has(r)) problems.push(`FOLDER ${r}/ IS NOT A REGISTERED TOPIC — register it, add it to TOPIC_PARENTS in tools/lib/rules.js, or remove it (D15, D109)`);
+    } else if (rel !== 'wiki' && e.name.endsWith('.md')) problems.push(`NOTE IN A GROUPING FOLDER — notes belong in a topic folder (D109): ${r}`);
+  }
+};
+checkFolder('wiki');
 
 // --- _master-index.md ---
 const counts = Object.keys(TOPICS).map(t => [t, sorted.filter(n => n.topic === t).length]);
@@ -659,7 +675,7 @@ const renderMaster = (_created, updated) => ['# Knowledge Base Index', '',
   '> [!tip] To look something up, route on `wiki/_index.tsv`, then pull one card from `wiki/_cards.tsv`.',
   '> This page is human orientation. It is not the routing layer.', '',
   '## Topics', '',
-  ...counts.map(([t, n]) => `### [[wiki/${t}/_index|${LABELS[t]}]] · ${n} nodes\n\n${TOPICS[t]}\n`),
+  ...counts.map(([t, n]) => `### [[${V.topicDir(t)}/_index|${LABELS[t]}]] · ${n} nodes\n\n${TOPICS[t]}\n`),
   '## Start Here', '',
   '- [[now|What is happening right now]]',
   `- [[${R.OWNER.identity}|Who ${R.OWNER.name} is]]`,

@@ -501,12 +501,15 @@ const PRONOUN_SET = /\b(?:she\/her|he\/him|they\/them)\b/gi;
 // A sentence wraps across lines: "Robin … he helped his / friend Maya …
 // afterwards he set up" names the owner one line up. The owner named earlier in
 // the same paragraph explains the owner's own pronouns on a wrapped line (D100);
-// `paragraph` is the paragraph's text before this line.
-function pronounSuspects(line, persons, ownSlug, owner = ownerOf(), paragraph = '') {
+// `paragraph` is the paragraph's text before this line. A log narrates the owner
+// in the third person, so with `opts.ownerNarrated` the owner's own pronoun beside
+// people whose pronouns are all stated is not a guess (D107); a line naming
+// someone with none stated is still reviewed.
+function pronounSuspects(line, persons, ownSlug, owner = ownerOf(), paragraph = '', opts = {}) {
   const text = String(line).replace(PRONOUN_SET, ' ');
   const named = persons.filter(p => p.slug === ownSlug || p.names.some(re => re.test(text)) || text.includes(`[[${p.slug}`));
   if (!named.length) return [];
-  const byOwner = owner.re.test(`${paragraph}\n${text}`) ? owner.pronouns : '';
+  const byOwner = owner.re.test(`${paragraph}\n${text}`) || (opts.ownerNarrated && named.every(p => p.pronouns)) ? owner.pronouns : '';
   const fem = FEM.test(text) && byOwner !== 'she/her' && !named.some(p => p.pronouns === 'she/her');
   const masc = MASC.test(text) && byOwner !== 'he/him' && !named.some(p => p.pronouns === 'he/him');
   return named.filter(p => (fem && p.pronouns !== 'she/her') || (masc && p.pronouns !== 'he/him')).map(p => p.slug);
@@ -771,7 +774,47 @@ function tailoringUnrecorded(text) {
   return true;
 }
 
+/** A topic's folder under the vault root: wiki/<grouping folders>/<topic> (D109). */
+function topicDir(topic) {
+  const parent = R.TOPIC_PARENTS[topic];
+  return parent ? `wiki/${parent}/${topic}` : `wiki/${topic}`;
+}
+
+/** The grouping folders (D109): every prefix of a TOPIC_PARENTS value, as wiki/... paths. */
+function groupFolders() {
+  const out = new Set();
+  for (const p of Object.values(R.TOPIC_PARENTS)) {
+    const segs = p.split('/');
+    for (let i = 1; i <= segs.length; i++) out.add('wiki/' + segs.slice(0, i).join('/'));
+  }
+  return [...out].sort();
+}
+
+/** A wiki path with its grouping folders removed, as [wiki, topic, (sub,) file] (D109). */
+function topicParts(rel) {
+  const parts = String(rel).split('/');
+  if (parts[0] !== 'wiki') return parts;
+  for (const [topic, parent] of Object.entries(R.TOPIC_PARENTS)) {
+    const pre = ['wiki', ...parent.split('/'), topic];
+    if (pre.every((s, i) => parts[i] === s)) return ['wiki', ...parts.slice(pre.length - 1)];
+  }
+  return parts;
+}
+
+/**
+ * A closed status owner (done, completed, cancelled, parked, superseded) whose
+ * summary or takeaways still speak of what comes next (D108): a milestone left
+ * as "the next milestone" after it was signed off, a release still a
+ * "production target" after it went out. The Status Log moved; the sentences
+ * written before it did not. Returns the phrases.
+ */
+const FUTURE_AFTER_CLOSE = /\b(?:(?:is|the) next (?:\w+ )?milestone|production target|target is|expects? to be|is scheduled (?:for|to)|is planned for|is expected (?:on|by|in))\b/gi;
+function futureAfterClose(text) {
+  return String(text).match(FUTURE_AFTER_CLOSE) || [];
+}
+
 module.exports = {
+  futureAfterClose, topicParts, topicDir, groupFolders,
   tailoringUnrecorded, TAILORING_LINE, TEMPLATE_HANDOFF,
   iconlessFolders, overBudget, strayLogHeadings, headingDateWords, logOnlyIdentifiers, obsidianTags, numberWords, creditCount, templateDefects, shimProblems, templateOnlyLeft, TEMPLATE_ONLY, sicTakesSide, codeIdentifiers, openingPronoun, tagProblems, nearDuplicateTags, inlineTags, secretSettings, rewrittenLines, strayNote, settingDrift, referenceBlocks,
   walk, parseFm, blankFences, blankInlineCode, extractLinks, drawingEmbeds, mediaOwner, untranscribed, controlCharLines, lineCount,
