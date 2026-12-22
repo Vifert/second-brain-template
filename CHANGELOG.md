@@ -5,6 +5,13 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) as defined for this project in
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
+## [1.5.1](https://github.com/Vifert/second-brain-template/compare/v1.5.0...v1.5.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* accept a source path in the audit's full-text check ([#40](https://github.com/Vifert/second-brain-template/issues/40)) ([2de2d98](https://github.com/Vifert/second-brain-template/commit/2de2d9889b2d477640bdab134ff5d5cd4e3eb283))
+
 ## [1.5.0](https://github.com/Vifert/second-brain-template/compare/v1.4.0...v1.5.0) (2026-12-20)
 
 
