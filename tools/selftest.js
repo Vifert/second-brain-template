@@ -1114,6 +1114,14 @@ eq('D110: local snapshots get a reminder line', H.pullMessage({ action: 'ahead' 
   eq('D110: the hook is registered for session start only', ss.every(g => g.matcher === 'startup'), true);
 }
 eq('D110: Codex gets no generated session-start hook; AGENTS.md carries the rule', Object.keys(JSON.parse(require('./lib/agents').renderHooks(JSON.stringify({ hooks: { SessionStart: [{ matcher: 'startup', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/session-start-pull.js'] }] }], Stop: [{ hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/tools/hooks/stop-rebuild.js'] }] }] } }))).hooks).join(), 'Stop');
+// D112 (vault D103): a verbatim node may name its source with or without the raw/ folder.
+eq('D112: a PDF named by its path in raw/_compiled/ has its full text', V.docsWithoutFullText(['a b.pdf'], ['raw/_compiled/a b.pdf']).join(), '');
+eq('D112: a PDF named by its path in raw/ has its full text', V.docsWithoutFullText(['a.pdf'], ['raw/a.pdf']).join(), '');
+eq('D112: a PDF named by its bare file name still has its full text', V.docsWithoutFullText(['a.pdf'], ['a.pdf']).join(), '');
+eq('D112: a PDF no verbatim node names is still reported, and only a PDF, DOCX or PPTX is', V.docsWithoutFullText(['a.pdf', 'b.DOCX', 'c.md'], ['raw/_compiled/other.pdf', undefined]).join(), 'a.pdf,b.DOCX');
+eq('D112: a file of the same name outside raw/ does not count as the source', V.docsWithoutFullText(['a.pdf'], ['archive/a.pdf', 'raw/_compiled/old/a.pdf', 'raw/_compiled/xa.pdf']).join(), 'a.pdf');
+ok('D112: the audit finds missing full texts through the tested function', /docsWithoutFullText\(/.test(fs.readFileSync(path.join(__dirname, 'audit.js'), 'utf8')), 'call V.docsWithoutFullText in audit.js');
+
 // D109 (vault D100): grouping folders above a topic. The template starts with none,
 // so each test adds a parent for one topic and takes it away again.
 {

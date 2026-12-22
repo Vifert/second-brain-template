@@ -72,8 +72,7 @@ console.log(`   files without a row: ${noRow.length} · rows without a file: ${g
 // and a deleted raw/_compiled/ simply leaves nothing to check.
 const compiledDir = path.join(VAULT, 'raw', '_compiled');
 const docs = fs.existsSync(compiledDir) ? fs.readdirSync(compiledDir).filter(f => /\.(pdf|docx|pptx)$/i.test(f)) : [];
-const fullTextOf = new Set(parsedNodes.filter(n => n.fm.verbatim === 'true').map(n => String(n.fm.source || '')));
-const noFullText = docs.filter(f => !fullTextOf.has(f));
+const noFullText = V.docsWithoutFullText(docs, parsedNodes.filter(n => n.fm.verbatim === 'true').map(n => n.fm.source));
 console.log(`   compiled documents with a verbatim node: ${docs.length - noFullText.length}/${docs.length}`);
 if (noFullText.length) problems.push(`${noFullText.length} compiled document(s) have no verbatim node naming them in source: — their exact words live only in raw/ (D64): ${noFullText.join(', ')}`);
 // raw/ outside _compiled/ is the inbox — daily notes, imports, dropped files.
