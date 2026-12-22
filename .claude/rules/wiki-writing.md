@@ -279,7 +279,8 @@ updated: 2026-09-09
 - `pronouns` on a `person` node — only when stated (§ People).
 - `verbatim: true` on a full-text node: the text is the source's, so the
   volatile-status check does not apply to it. It must also carry `source:`
-  naming the raw file it was compiled from; the audit fails a PDF, DOCX or PPTX
+  naming the raw file it was compiled from, by its file name or its path in
+  `raw/` or `raw/_compiled/` (D112); the audit fails a PDF, DOCX or PPTX
   in `raw/_compiled/` that no verbatim node names (D64).
 - `generated: true` marks the Now page; never hand-edit a generated node.
 - Keep `updated` current and rebuild the index in the same edit.

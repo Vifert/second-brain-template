@@ -813,8 +813,19 @@ function futureAfterClose(text) {
   return String(text).match(FUTURE_AFTER_CLOSE) || [];
 }
 
+/**
+ * Compiled documents no verbatim node names in `source:` (D64). `files` are
+ * file names in raw/_compiled/, `sources` the verbatim nodes' source values:
+ * a bare file name, or its path in raw/ or raw/_compiled/ (D112). A file of
+ * the same name anywhere else, such as archive/, is another file.
+ */
+function docsWithoutFullText(files, sources) {
+  const named = new Set(sources.map(s => String(s || '').replace(/^raw\/(?:_compiled\/)?/, '')));
+  return files.filter(f => /\.(pdf|docx|pptx)$/i.test(f) && !named.has(f));
+}
+
 module.exports = {
-  futureAfterClose, topicParts, topicDir, groupFolders,
+  futureAfterClose, docsWithoutFullText, topicParts, topicDir, groupFolders,
   tailoringUnrecorded, TAILORING_LINE, TEMPLATE_HANDOFF,
   iconlessFolders, overBudget, strayLogHeadings, headingDateWords, logOnlyIdentifiers, obsidianTags, numberWords, creditCount, templateDefects, shimProblems, templateOnlyLeft, TEMPLATE_ONLY, sicTakesSide, codeIdentifiers, openingPronoun, tagProblems, nearDuplicateTags, inlineTags, secretSettings, rewrittenLines, strayNote, settingDrift, referenceBlocks,
   walk, parseFm, blankFences, blankInlineCode, extractLinks, drawingEmbeds, mediaOwner, untranscribed, controlCharLines, lineCount,
