@@ -62,6 +62,24 @@ To upgrade a vault set up with 1.0 or 1.1, ask your agent to:
    `- **YYYY-MM-DD — declined by the owner**`, with today's date, under a
    `## Tailoring` heading in `HANDOFF.md` yourself.
 
+### 1.5.1 — a false alarm in the audit (optional)
+
+1.5.1 fixes one audit check (D112). `/vault-audit` reported a compiled PDF,
+DOCX or PPTX as having no full text when its full-text note named the file by
+its path, `source: raw/_compiled/<file>`, instead of by its name alone,
+`source: <file>`. Both forms now count. A vault set up from an earlier 1.x
+keeps working as it is, and no note has to change. To take the fix, ask your
+agent to do these steps, or do them yourself:
+
+1. Save a copy of your `tools/`, take the new one, then carry your own
+   settings across as in 1.1 step 1, plus your
+   `tools/people-without-nodes.json`. If you are on 1.5.0, the files that
+   changed are `tools/audit.js`, `tools/lib/vault.js`, `tools/selftest.js` and
+   the D112 row of `tools/DEFECTS.md`.
+2. Take the new `.claude/rules/wiki-writing.md`, keeping any lines you added.
+3. `node tools/build-index.js`, which also brings the defect count in your
+   credit block up to date, then `node tools/selftest.js`, both clean.
+
 ### 1.5.0 — global memory changes only when you pick them (recommended)
 
 1.5.0 stops the agent writing, updating or deleting its global memory on its
